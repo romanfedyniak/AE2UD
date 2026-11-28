@@ -14,6 +14,17 @@ All notable AE2UD changes are grouped by the version in which they first appeare
 - Back up the world before installing or updating the mod.
 - **What a storage cell holds is kept in the world's `AE2/cells` folder, not in the cell item.** Every cell a world touches moves there. Going back to an older version shows those cells empty, a backup or copy of the world without that folder loses them, and a cell item taken to another world or server arrives empty.
 
+## Unreleased
+
+**Performance**
+
+- **What goes into the network is offered first to the cell that took the same thing last**, as long as that cell
+  still holds it, instead of every cell being asked in turn whether it holds it. Priorities work as before. An
+  import bus on a network of 80 cells checks a move 5-15 times faster.
+- **A crafting CPU finds the machines for its pattern without comparing the whole pattern item again every tick.**
+  A long job outlives every change to the network's patterns, and for a big Extended Crafting table that comparison
+  walked the pattern's whole tag.
+
 ## 1.6.22 - 2026-11-26
 
 **Performance**
