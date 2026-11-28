@@ -120,6 +120,8 @@ public class CraftingGridCache implements ICraftingGrid, ICraftingProviderHelper
      */
     private volatile Object2ObjectMap<ICraftingPatternDetails, List<ICraftingMedium>> craftingMethods = new Object2ObjectLinkedOpenHashMap<>();
     private volatile Object2ObjectMap<AEKey, ImmutableList<ICraftingPatternDetails>> craftableItems = new Object2ObjectOpenHashMap<>();
+    private static final int MAX_MEDIUMS_BY_INSTANCE = 4096;
+    private volatile MediumsByInstance mediumsByInstance;
     /** Where providers add their patterns while a rebuild runs; null outside one. */
     private Object2ObjectMap<ICraftingPatternDetails, List<ICraftingMedium>> buildingMethods;
     private Set<AEKey> buildingEmitable;
@@ -757,13 +759,42 @@ public class CraftingGridCache implements ICraftingGrid, ICraftingProviderHelper
 
     @Override
     public List<ICraftingMedium> getMediums(final ICraftingPatternDetails key) {
-        List<ICraftingMedium> mediums = this.craftingMethods.get(key);
-
-        if (mediums == null) {
-            mediums = ImmutableList.of();
+        final Object2ObjectMap<ICraftingPatternDetails, List<ICraftingMedium>> methods = this.craftingMethods;
+        MediumsByInstance memo = this.mediumsByInstance;
+        if (memo == null || memo.methods != methods) {
+            memo = new MediumsByInstance(methods);
+            this.mediumsByInstance = memo;
         }
 
-        return mediums;
+        synchronized (memo) {
+            List<ICraftingMedium> mediums = memo.found.get(key);
+            if (mediums != null) {
+                return mediums;
+            }
+            mediums = methods.get(key);
+            if (mediums == null) {
+                return ImmutableList.of();
+            }
+            if (memo.found.size() < MAX_MEDIUMS_BY_INSTANCE) {
+                memo.found.put(key, mediums);
+            }
+            return mediums;
+        }
+    }
+
+    /**
+     * The lists a pattern index gave, by the very pattern object asked for. A running job keeps the pattern it
+     * was planned with, and once the index is rebuilt that is no longer the object in it: finding it there again
+     * compares the whole pattern item, which for a big crafting table is a deep walk of its tag every tick.
+     * Only lists found are kept: they are the index's own, so a medium added later shows up in them.
+     */
+    private static final class MediumsByInstance {
+        final Object2ObjectMap<ICraftingPatternDetails, List<ICraftingMedium>> methods;
+        final Map<ICraftingPatternDetails, List<ICraftingMedium>> found = new IdentityHashMap<>();
+
+        MediumsByInstance(final Object2ObjectMap<ICraftingPatternDetails, List<ICraftingMedium>> methods) {
+            this.methods = methods;
+        }
     }
 
     public boolean hasCpu(final ICraftingCPU cpu) {
