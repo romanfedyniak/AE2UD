@@ -22,7 +22,9 @@ package appeng.me.storage;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
 
@@ -64,6 +66,10 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
 
     private final NavigableMap<Integer, List<MEStorage>> priorityInventory;
     private final List<MEStorage> secondPassInventories = new ArrayList<>();
+
+    private static final int MAX_LAST_TAKERS = 8192;
+    /** The mount each key went into last. Forgotten whenever a mount comes or goes. */
+    private final Map<AEKey, LastTaker> lastTaker = new HashMap<>();
 
     // Queued mount/unmount operations that occurred while an insert/extract was ongoing.
     // Only non-null if something is queued.
@@ -161,6 +167,19 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
         return inserted;
     }
 
+    /** Inserts as {@link #insertInto} and remembers the mount, with its priority's list, if it took the key. */
+    private long taken(final MEStorage inv, final List<MEStorage> level, final AEKey what, final long amount,
+            final Actionable type, final IActionSource src) {
+        final long inserted = this.insertInto(inv, what, amount, type, src);
+        if (inserted > 0 && !this.anyStickyMounts) {
+            if (this.lastTaker.size() >= MAX_LAST_TAKERS) {
+                this.lastTaker.clear();
+            }
+            this.lastTaker.put(what, new LastTaker(inv, level));
+        }
+        return inserted;
+    }
+
     private long extractFrom(final MEStorage inv, final AEKey what, final long amount, final Actionable mode,
             final IActionSource src) {
         final long extracted = inv.extract(what, amount, mode, src);
@@ -200,6 +219,7 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
             this.queuedOperations.add(new MountOperation(priority, inventory));
         } else {
             this.priorityInventory.computeIfAbsent(priority, k -> new ArrayList<>()).add(inventory);
+            this.lastTaker.clear();
 
             if (reportsForItself(inventory)) {
                 ((IStorageChangeSource) inventory).addChangeListener(this.forwarder);
@@ -224,6 +244,7 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
             }
 
             this.stickyMountsKnown = false;
+            this.lastTaker.clear();
             if (inventory instanceof MEInventoryHandler handler) {
                 handler.setStickyObserver(null);
             }
@@ -279,20 +300,41 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
             }
 
             if (!stickyClaimed) {
+                // The mount that took this key last is asked first among its priority, while it still prefers
+                // it: any preferred mount of one priority may go first, and on a network of many cells this
+                // spares asking every one of them. The priorities above it are looked at first, as ever.
+                final LastTaker hint = this.anyStickyMounts ? null : this.lastTaker.get(what);
                 for (final var invList : this.priorityInventory.values()) {
+                    if (remaining <= 0) {
+                        break;
+                    }
                     this.secondPassInventories.clear();
+
+                    MEStorage asked = null;
+                    if (hint != null && hint.level() == invList) {
+                        if (!this.isQueuedForRemoval(hint.storage()) && hint.storage().isPreferredStorageFor(what, src)) {
+                            asked = hint.storage();
+                            final long taken = this.insertInto(asked, what, remaining, type, src);
+                            remaining -= taken;
+                            if (taken == 0) {
+                                this.lastTaker.remove(what);
+                            }
+                        } else {
+                            this.lastTaker.remove(what);
+                        }
+                    }
 
                     // First give every inventory a chance to accept the item if it's preferred storage for it.
                     final var ii = invList.iterator();
                     while (ii.hasNext() && remaining > 0) {
                         final var inv = ii.next();
 
-                        if (this.isQueuedForRemoval(inv) || isSticky(inv)) {
+                        if (inv == asked || this.isQueuedForRemoval(inv) || isSticky(inv)) {
                             continue; // sticky mounts already had their exclusive pass above
                         }
 
                         if (inv.isPreferredStorageFor(what, src)) {
-                            remaining -= this.insertInto(inv, what, remaining, type, src);
+                            remaining -= this.taken(inv, invList, what, remaining, type, src);
                         } else {
                             this.secondPassInventories.add(inv);
                         }
@@ -308,7 +350,7 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
                             continue;
                         }
 
-                        remaining -= this.insertInto(inv, what, remaining, type, src);
+                        remaining -= this.taken(inv, invList, what, remaining, type, src);
                     }
                 }
             }
@@ -489,5 +531,9 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
 
     @Desugar
     private record UnmountOperation(MEStorage storage) implements QueuedOperation {
+    }
+
+    @Desugar
+    private record LastTaker(MEStorage storage, List<MEStorage> level) {
     }
 }
