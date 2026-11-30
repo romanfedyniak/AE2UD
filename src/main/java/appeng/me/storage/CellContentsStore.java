@@ -85,6 +85,12 @@ public final class CellContentsStore {
 
     static final long IDLE_MILLIS = TimeUnit.MINUTES.toMillis(5);
     private static final long STOP_WAIT_MILLIS = TimeUnit.MINUTES.toMillis(1);
+    /**
+     * Chunk saves take the cells at most this often. An autosave spread over many ticks saves chunks with AE machines
+     * at each of them, and taking every changed cell each of those ticks wrote busy cells again and again (~1000
+     * files with fsync per autosave on production).
+     */
+    static final int CHUNK_SAVE_TICKS = 20;
 
     private static final String FORMAT_TAG = "format";
     private static final int FORMAT = 1;
@@ -110,8 +116,12 @@ public final class CellContentsStore {
     // Files that could not be read nor set aside. Never written over: what they hold is not what this cell shows.
     private final Set<UUID> unreadable = ConcurrentHashMap.newKeySet();
     private final ExecutorService writer;
-    /** A chunk holding AE machines, or a player, was saved this tick. */
+    /** A player was saved this tick. */
     private volatile boolean saveRequested;
+    /** A chunk holding AE machines was saved, and its cells are not taken yet. */
+    private volatile boolean chunkSaveRequested;
+    private int ticks;
+    private int lastChunkSaveTick = -CHUNK_SAVE_TICKS;
 
     CellContentsStore(final File directory, final LongSupplier clock) {
         this.directory = directory;
@@ -239,16 +249,16 @@ public final class CellContentsStore {
     /**
      * A chunk is saved on its own when it unloads, drives and the chests beside them with it; the cells in those
      * drives are taken at the end of the same tick rather than at the next world save, which a crash may not
-     * reach.
+     * reach; within {@link #CHUNK_SAVE_TICKS} of the last such take, at the end of that window.
      */
     @SubscribeEvent
     public void onChunkSave(final ChunkDataEvent.Save event) {
-        if (event.getWorld().isRemote || this.saveRequested) {
+        if (event.getWorld().isRemote || this.chunkSaveRequested) {
             return;
         }
         for (final TileEntity tile : event.getChunk().getTileEntityMap().values()) {
             if (tile instanceof AEBaseTile) {
-                this.saveRequested = true;
+                this.chunkSaveRequested = true;
                 return;
             }
         }
@@ -264,8 +274,17 @@ public final class CellContentsStore {
 
     @SubscribeEvent
     public void onServerTick(final TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && this.saveRequested) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        this.ticks++;
+        final boolean chunk = this.chunkSaveRequested && this.ticks - this.lastChunkSaveTick >= CHUNK_SAVE_TICKS;
+        if (this.saveRequested || chunk) {
             this.saveRequested = false;
+            this.chunkSaveRequested = false;
+            if (chunk) {
+                this.lastChunkSaveTick = this.ticks;
+            }
             this.save();
         }
     }

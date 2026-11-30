@@ -24,6 +24,9 @@ All notable AE2UD changes are grouped by the version in which they first appeare
 - **A crafting CPU finds the machines for its pattern without comparing the whole pattern item again every tick.**
   A long job outlives every change to the network's patterns, and for a big Extended Crafting table that comparison
   walked the pattern's whole tag.
+- **A busy cell is written to disk at most once a second while chunks are saved, not every tick.** An autosave
+  spread over many ticks saved chunks with AE machines at each of them, and each such save wrote every changed
+  cell again. A world save and a player's save still take the cells at once.
 
 ## 1.6.22 - 2026-11-26
 
