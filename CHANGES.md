@@ -14,6 +14,20 @@ All notable AE2UD changes are grouped by the version in which they first appeare
 - Back up the world before installing or updating the mod.
 - **What a storage cell holds is kept in the world's `AE2/cells` folder, not in the cell item.** Every cell a world touches moves there. Going back to an older version shows those cells empty, a backup or copy of the world without that folder loses them, and a cell item taken to another world or server arrives empty.
 
+## Unreleased
+
+**Performance**
+
+- **P2P tunnels hear that their frequency gained or lost a member once a tick, not at every node a network moves.**
+  When a cable unloads with its chunk, the network re-forms node by node, and each tunnel that moved used to tell
+  every tunnel on its frequency again. With a few hundred interface tunnels on one frequency that held the server
+  for two seconds at each unload.
+
+**Interface**
+
+- **An active formation plane shows how much of each item in its filter the network holds**, on the slot's tooltip,
+  as the export bus does.
+
 ## 1.6.23 - 2026-12-02
 
 **Performance**
