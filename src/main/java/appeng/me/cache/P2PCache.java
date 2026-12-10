@@ -32,7 +32,10 @@ import com.google.common.collect.LinkedHashMultimap;
 import com.google.common.collect.Multimap;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Random;
+import java.util.Set;
 
 
 public class P2PCache implements IGridCache {
@@ -42,6 +45,8 @@ public class P2PCache implements IGridCache {
     private final Multimap<Short, PartP2PTunnel> inputs = LinkedHashMultimap.create();
     private final Multimap<Short, PartP2PTunnel> outputs = LinkedHashMultimap.create();
     private final Random frequencyGenerator;
+    /** Frequencies whose tunnels joined or left this grid since the last tick. */
+    private final Set<Short> changed = Collections.synchronizedSet(new LinkedHashSet<>());
 
     public P2PCache(final IGrid g) {
         this.myGrid = g;
@@ -68,9 +73,25 @@ public class P2PCache implements IGridCache {
         }
     }
 
+    /**
+     * Tells the tunnels of each frequency whose members came or went since the last tick. A grid that
+     * re-forms (a cable unloads, a chunk loads) removes and re-adds every node one by one; telling the whole
+     * frequency at each of them cost n squared, and with a few hundred interface tunnels on one frequency
+     * that alone held the server for two seconds.
+     */
     @Override
     public void onUpdateTick() {
-
+        final Short[] frequencies;
+        synchronized (this.changed) {
+            if (this.changed.isEmpty()) {
+                return;
+            }
+            frequencies = this.changed.toArray(new Short[0]);
+            this.changed.clear();
+        }
+        for (final short freq : frequencies) {
+            this.updateTunnel(freq, false);
+        }
     }
 
     @Override
@@ -98,7 +119,7 @@ public class P2PCache implements IGridCache {
                 this.outputs.removeAll(t.getFrequency());
             }
 
-            this.updateTunnel(t.getFrequency(), t.isOutput(), false);
+            this.changed.add(t.getFrequency());
         }
     }
 
@@ -120,7 +141,7 @@ public class P2PCache implements IGridCache {
                 this.inputs.put(t.getFrequency(), t);
             }
 
-            this.updateTunnel(t.getFrequency(), t.isOutput(), false);
+            this.changed.add(t.getFrequency());
         }
     }
 
@@ -150,7 +171,7 @@ public class P2PCache implements IGridCache {
         }
     }
 
-    private void updateTunnel(final short freq, final boolean updateOutputs, final boolean configChange) {
+    private void updateTunnel(final short freq, final boolean configChange) {
         for (final PartP2PTunnel p : this.outputs.get(freq)) {
             if (configChange) {
                 p.onTunnelConfigChange();
@@ -184,7 +205,7 @@ public class P2PCache implements IGridCache {
         }
 
         // AELog.info( "update-" + (t.output ? "output: " : "input: ") + t.freq );
-        this.updateTunnel(t.getFrequency(), t.isOutput(), true);
+        this.updateTunnel(t.getFrequency(), true);
     }
 
     public short newFrequency() {
