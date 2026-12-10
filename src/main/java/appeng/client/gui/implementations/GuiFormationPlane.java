@@ -43,6 +43,7 @@ import net.minecraft.entity.player.InventoryPlayer;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
+import java.util.Map;
 
 
 public class GuiFormationPlane extends GuiUpgradeable {
@@ -106,6 +107,11 @@ public class GuiFormationPlane extends GuiUpgradeable {
         if (this.craftMode != null) {
             this.craftMode.set(((ContainerFormationPlane) this.cvb).getCraftingMode());
         }
+    }
+
+    @Override
+    protected Map<Integer, Long> getStoredAmounts() {
+        return ((ContainerFormationPlane) this.cvb).getStoredAmounts();
     }
 
     /**

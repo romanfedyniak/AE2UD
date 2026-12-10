@@ -24,6 +24,7 @@ import appeng.api.upgrades.CardTraits;
 import appeng.api.config.*;
 import appeng.api.implementations.IUpgradeableHost;
 import appeng.api.stacks.AEKeyType;
+import appeng.api.stacks.AmountFormat;
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.widgets.GuiCustomSlot;
@@ -173,9 +174,38 @@ public abstract class GuiUpgradeable extends AEBaseGui implements IJEIGhostIngre
         return lines;
     }
 
+    /**
+     * How much of the key in each filter slot the network holds, by slot index, for screens whose part
+     * moves those keys out of the network. Empty where the number means nothing.
+     */
+    protected Map<Integer, Long> getStoredAmounts() {
+        return Collections.emptyMap();
+    }
+
+    /**
+     * A filter slot says what to move, not how much there is. The amount the network holds is the thing a
+     * player actually wants while setting one up, so it goes on the tooltip.
+     */
     @Override
     protected void renderToolTip(final ItemStack stack, final int x, final int y) {
         final Slot slot = this.getSlot(x, y);
+
+        if (slot instanceof SlotFake && !stack.isEmpty()) {
+            final GenericStack configured = GenericStack.resolveItemStack(slot.getStack());
+            final Long amount = configured == null ? null : this.getStoredAmounts().get(slot.getSlotIndex());
+
+            if (amount != null) {
+                // Shift asks for the exact number in the base unit - 1,040mB where the normal reading
+                // rounds to 1B. Same rule the terminal uses.
+                final AmountFormat format = isShiftKeyDown() ? AmountFormat.FULL_BASE : AmountFormat.FULL;
+
+                final List<String> lines = this.slotTooltip(slot, stack);
+                lines.add(GuiText.Stored.getLocal() + ": " + configured.what().formatAmount(amount, format));
+
+                this.drawTooltip(x, y, lines);
+                return;
+            }
+        }
 
         if (slot != null && this.isSlotIgnored(slot)) {
             this.drawTooltip(x, y, this.slotTooltip(slot, stack));

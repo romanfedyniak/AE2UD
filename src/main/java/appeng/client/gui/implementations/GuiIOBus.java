@@ -27,13 +27,10 @@ import appeng.api.config.Settings;
 import appeng.api.upgrades.CardTraits;
 import appeng.api.upgrades.UpgradeCards;
 import appeng.api.config.YesNo;
-import appeng.api.stacks.AmountFormat;
-import appeng.api.stacks.GenericStack;
 import appeng.api.util.KeyTypeSelectionHost;
 import appeng.client.gui.widgets.GuiCraftPriorityButton;
 import appeng.client.gui.widgets.GuiImgButton;
 import appeng.container.implementations.ContainerIOBus;
-import appeng.container.slot.SlotFake;
 import appeng.core.localization.GuiText;
 import appeng.core.sync.GuiBridge;
 import appeng.core.sync.network.NetworkHandler;
@@ -46,13 +43,11 @@ import appeng.parts.automation.PartSharedItemBus;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Slot;
-import net.minecraft.item.ItemStack;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -118,34 +113,9 @@ public class GuiIOBus extends GuiUpgradeable {
         }
     }
 
-    /**
-     * A filter slot says what to move, not how much there is. The amount the network holds is the thing a
-     * player actually wants while setting one up, so it goes on the tooltip.
-     */
     @Override
-    protected void renderToolTip(final ItemStack stack, final int x, final int y) {
-        final Slot slot = this.getSlot(x, y);
-
-        if (slot instanceof SlotFake && !stack.isEmpty()) {
-            final GenericStack configured = GenericStack.resolveItemStack(slot.getStack());
-            final Long amount = configured == null
-                    ? null
-                    : ((ContainerIOBus) this.cvb).getStoredAmounts().get(slot.getSlotIndex());
-
-            if (amount != null) {
-                // Shift asks for the exact number in the base unit - 1,040mB where the normal reading
-                // rounds to 1B. Same rule the terminal uses.
-                final AmountFormat format = isShiftKeyDown() ? AmountFormat.FULL_BASE : AmountFormat.FULL;
-
-                final List<String> lines = this.slotTooltip(slot, stack);
-                lines.add(GuiText.Stored.getLocal() + ": " + configured.what().formatAmount(amount, format));
-
-                this.drawTooltip(x, y, lines);
-                return;
-            }
-        }
-
-        super.renderToolTip(stack, x, y);
+    protected Map<Integer, Long> getStoredAmounts() {
+        return ((ContainerIOBus) this.cvb).getStoredAmounts();
     }
 
     @Override

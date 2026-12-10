@@ -19,6 +19,7 @@
 package appeng.container.implementations;
 
 
+import java.util.Map;
 
 import appeng.api.config.*;
 import appeng.api.upgrades.CardTraits;
@@ -38,6 +39,15 @@ public class ContainerFormationPlane extends ContainerUpgradeable {
 
     @GuiSync(5)
     public YesNo craftingMode = YesNo.NO;
+
+    /**
+     * How much of each configured key the network holds, as {@code slot=amount} pairs. Only an active
+     * plane takes what it places from the network, so only then is the number worth showing.
+     */
+    @GuiSync(11)
+    public String stored = "";
+
+    private int ticksToStoredRefresh = 0;
 
     public ContainerFormationPlane(final InventoryPlayer ip, final PartFormationPlane te) {
         super(ip, te);
@@ -68,6 +78,15 @@ public class ContainerFormationPlane extends ContainerUpgradeable {
             this.setPlaceMode((YesNo) this.getUpgradeable().getConfigManager().getSetting(Settings.PLACE_BLOCK));
             this.planeMode = (PlaneMode) this.getUpgradeable().getConfigManager().getSetting(Settings.PLANE_MODE);
             this.craftingMode = (YesNo) this.getUpgradeable().getConfigManager().getSetting(Settings.CRAFT_ONLY);
+
+            if (this.planeMode != PlaneMode.ACTIVE) {
+                this.stored = "";
+                this.ticksToStoredRefresh = 0;
+            } else if (--this.ticksToStoredRefresh <= 0) {
+                this.ticksToStoredRefresh = StoredAmounts.REFRESH_TICKS;
+                this.stored = StoredAmounts.read(((PartFormationPlane) this.getUpgradeable()).getProxy(),
+                        this.getUpgradeable().getInventoryByName("config"));
+            }
         }
 
         this.standardDetectAndSendChanges();
@@ -86,6 +105,11 @@ public class ContainerFormationPlane extends ContainerUpgradeable {
 
     public PlaneMode getPlaneMode() {
         return this.planeMode;
+    }
+
+    /** What the network holds for each configured slot, keyed by slot index; empty unless the plane is active. */
+    public Map<Integer, Long> getStoredAmounts() {
+        return StoredAmounts.parse(this.stored);
     }
 
     public YesNo getCraftingMode() {
