@@ -61,7 +61,8 @@ public final class DispenserMatterCannon extends BehaviorDefaultDispenseItem {
 
                 p.setHeldItem(EnumHand.MAIN_HAND, dispensedItem);
                 try {
-                    dispensedItem = tm.onItemRightClick(w, p, EnumHand.MAIN_HAND).getResult();
+                    // It fires in place; what the hand holds afterwards need not be this cannon.
+                    tm.onItemRightClick(w, p, EnumHand.MAIN_HAND);
                 } finally {
                     p.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
                 }

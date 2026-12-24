@@ -158,7 +158,9 @@ public class Platform {
     private static final Random RANDOM_GENERATOR = new Random();
     // Per world, then per profile: Forge keeps one fake player per profile, bound to the world that asked first.
     // A player's world references its key, so entries go only when the world unloads (forgetFakePlayers).
-    private static final Map<World, Map<UUID, EntityPlayer>> FAKE_PLAYERS = new ConcurrentHashMap<>();
+    // And per thread (by id) in between: networks that tick at once on several of them would move the one player and
+    // take the tool out of each other's hand.
+    private static final Map<World, Map<Long, Map<UUID, EntityPlayer>>> FAKE_PLAYERS = new ConcurrentHashMap<>();
     private static final UUID MINECRAFT_PLAYER = UUID.fromString("41C82C87-7AfB-4024-BA57-13D2C99CAE77");
     // private static Method getEntry;
 
@@ -777,8 +779,15 @@ public class Platform {
 
     /** One per world, standing in it: claims look up the player's own dimension. */
     private static EntityPlayer fakePlayer(final WorldServer w, final UUID id, final String name) {
-        return FAKE_PLAYERS.computeIfAbsent(w, k -> new ConcurrentHashMap<>())
-                .computeIfAbsent(id, k -> new FakePlayer(w, new GameProfile(id, name)));
+        final Map<UUID, EntityPlayer> players = FAKE_PLAYERS.computeIfAbsent(w, k -> new ConcurrentHashMap<>())
+                .computeIfAbsent(Thread.currentThread().getId(), k -> new HashMap<>());
+        EntityPlayer player = players.get(id);
+        if (player == null) {
+            // Made outside the map: a new player posts events, whose handlers may come back here.
+            player = new FakePlayer(w, new GameProfile(id, name));
+            players.put(id, player);
+        }
+        return player;
     }
 
     public static void forgetFakePlayers(final World w) {
