@@ -140,6 +140,8 @@ public final class CraftingCPUCluster implements IAECluster, ICraftingCPU {
     private ICraftingLink myLastLink;
     private String myName = "";
     private boolean isDestroyed = false;
+    /** Let go of its blocks with the job kept: see {@link #detach}. */
+    private boolean isDetached = false;
     /**
      * crafting job info
      */
@@ -306,6 +308,7 @@ public final class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             return;
         }
         this.isDestroyed = true;
+        this.isDetached = true;
 
         final TileCraftingTile core = this.getCore();
         if (core != null && core != unloading && core.getWorld() != null && !core.isInvalid()
@@ -329,6 +332,11 @@ public final class CraftingCPUCluster implements IAECluster, ICraftingCPU {
 
             r.detachFrom(this);
         }
+    }
+
+    /** Whether part of this CPU unloaded: the job is kept with the core and goes on once the CPU forms again. */
+    public boolean isDetached() {
+        return this.isDetached;
     }
 
     @Override
@@ -793,6 +801,12 @@ public final class CraftingCPUCluster implements IAECluster, ICraftingCPU {
     }
 
     public void cancel() {
+        // A screen can hold a CPU that let go of its blocks. Its job and items are the core's now, and handing them
+        // out from here as well would double them.
+        if (this.isDetached) {
+            return;
+        }
+
         // A completed job is swept through here too (see the VirtualPatternDetails branch in
         // updateCraftingLogic), and completeJob() has already reported it. Only a job still running is a
         // cancellation.

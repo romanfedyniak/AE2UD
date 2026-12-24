@@ -24,6 +24,7 @@ import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingRequester;
 import appeng.me.cache.CraftingGridCache;
+import appeng.me.cluster.implementations.CraftingCPUCluster;
 
 
 public class CraftingLinkNexus {
@@ -56,6 +57,9 @@ public class CraftingLinkNexus {
 
             if (hasCpu && hasMachine) {
                 this.tickOfDeath = 0;
+            } else if (hasMachine && this.cpu.getCpu() instanceof CraftingCPUCluster cluster && cluster.isDetached()) {
+                // Part of the CPU unloaded and it keeps the job, so it gets as long to come back as a machine does.
+                this.tickOfDeath++;
             } else {
                 this.tickOfDeath += 60;
             }
