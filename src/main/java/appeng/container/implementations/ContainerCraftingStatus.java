@@ -20,9 +20,12 @@ package appeng.container.implementations;
 
 
 import appeng.api.config.SecurityPermissions;
+import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingCPU;
+import appeng.api.networking.security.IActionHost;
 import appeng.api.storage.ITerminalHost;
 import appeng.container.guisync.GuiSync;
+import appeng.util.Platform;
 import net.minecraft.entity.player.InventoryPlayer;
 
 import javax.annotation.Nullable;
@@ -43,6 +46,16 @@ public class ContainerCraftingStatus extends ContainerCraftingCPU implements ICr
     @Override
     public void detectAndSendChanges() {
         this.verifyPermissions(SecurityPermissions.CRAFT, false);
+        if (Platform.isServer()) {
+            // A split may have put the terminal on another network. The table then drops the CPU being watched.
+            final IActionHost host = this.getActionHost();
+            final IGridNode node = host == null ? null : host.getActionableNode();
+            if (node == null) {
+                this.setValidContainer(false);
+            } else {
+                this.setNetwork(node.getGrid());
+            }
+        }
         this.cpuTable.detectAndSendChanges(this.getNetwork());
 
         super.detectAndSendChanges();
