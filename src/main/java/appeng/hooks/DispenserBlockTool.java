@@ -19,14 +19,17 @@
 package appeng.hooks;
 
 
+import appeng.api.util.AEPartLocation;
 import appeng.util.Platform;
 import net.minecraft.block.BlockDispenser;
 import net.minecraft.dispenser.BehaviorDefaultDispenseItem;
 import net.minecraft.dispenser.IBlockSource;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
@@ -42,8 +45,14 @@ public final class DispenserBlockTool extends BehaviorDefaultDispenseItem {
 
             final World w = dispenser.getWorld();
             if (w instanceof WorldServer) {
-                tm.onItemUse(dispensedItem, Platform.getPlayer((WorldServer) w), w, dispenser.getBlockPos().offset(enumfacing), EnumHand.MAIN_HAND,
-                        enumfacing, 0.5f, 0.5f, 0.5f);
+                final EntityPlayer p = Platform.getPlayer((WorldServer) w);
+                Platform.configurePlayer(p, AEPartLocation.fromFacing(enumfacing), dispenser.getBlockTileEntity());
+
+                // A player's click on the block is where claims are asked, and a dispenser makes none.
+                final BlockPos target = dispenser.getBlockPos().offset(enumfacing);
+                if (w.isAirBlock(target) || Platform.mayBreak(w, target, p)) {
+                    tm.onItemUse(dispensedItem, p, w, target, EnumHand.MAIN_HAND, enumfacing, 0.5f, 0.5f, 0.5f);
+                }
             }
         }
         return dispensedItem;
