@@ -583,7 +583,8 @@ public class Platform {
     }
 
     /**
-     * Gives drops directly to a player, dropping only the inventory overflow at the player's position.
+     * Gives drops directly to a player, dropping only the inventory overflow at the player's position. The stacks
+     * passed in are left empty: they are often the very ones a broken machine still holds.
      */
     public static void givePlayerDrops(final EntityPlayer player, final List<ItemStack> drops) {
         if (player.world.isRemote) {
@@ -593,7 +594,8 @@ public class Platform {
         final InventoryAdaptor inventory = InventoryAdaptor.getAdaptor(player);
         for (final ItemStack stack : drops) {
             if (!stack.isEmpty()) {
-                final ItemStack overflow = inventory.addItems(stack);
+                final ItemStack overflow = inventory.addItems(stack.copy());
+                stack.setCount(0);
                 if (!overflow.isEmpty()) {
                     player.dropItem(overflow, false);
                 }
