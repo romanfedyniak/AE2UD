@@ -1271,6 +1271,11 @@ public final class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         if (this.remainingOperations == 0) {
                             return;
                         }
+
+                        // The seed was kept back for one copy; the next medium has to leave it too.
+                        if (this.eatsKeptSeed(details) && !this.canCraft(details, details.getPatternInputs().getCondensed())) {
+                            break;
+                        }
                     }
                 }
 
