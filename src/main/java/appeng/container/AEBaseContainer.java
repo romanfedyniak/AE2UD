@@ -1504,7 +1504,11 @@ public abstract class AEBaseContainer extends Container {
 
         final ItemStack filled = this.fillOneContainer(container, what, false);
         if (filled.isEmpty()) {
-            this.getCellInventory().insert(containerKey, 1, Actionable.MODULATE, this.getActionSource());
+            // A network that only gives (a read-only bus) does not take the loan back.
+            if (this.getCellInventory().insert(containerKey, 1, Actionable.MODULATE, this.getActionSource()) < 1
+                    && !player.inventory.addItemStackToInventory(container)) {
+                player.dropItem(container, false);
+            }
         } else {
             // The cursor was empty (that is what got us into this branch), so this cannot displace anything.
             player.inventory.setItemStack(filled);
