@@ -91,6 +91,7 @@ public class GuiRenamer extends AEBaseGui implements IJEIGhostIngredients {
         final int fieldX = this.hasIcon ? FIELD_X_WITH_ICON : FIELD_X_PLAIN;
         final int fieldWidth = this.hasIcon ? FIELD_WIDTH_WITH_ICON : FIELD_WIDTH_PLAIN;
 
+        final MEGuiTextField previous = this.textField;
         this.textField = new MEGuiTextField(this.fontRenderer, this.guiLeft + fieldX, this.guiTop + FIELD_Y,
                 fieldWidth, FIELD_HEIGHT);
 
@@ -105,6 +106,9 @@ public class GuiRenamer extends AEBaseGui implements IJEIGhostIngredients {
                 Settings.ACTIONS, ActionItems.RESET_IDENTITY));
 
         this.container().setTextField(this.textField);
+        if (previous != null) {
+            carryOver(previous, this.textField);
+        }
     }
 
     @Override

@@ -49,12 +49,21 @@ public class GuiQuartzKnife extends AEBaseGui {
     public void initGui() {
         super.initGui();
 
+        final GuiTextField previous = this.name;
         this.name = new GuiTextField(0, this.fontRenderer, this.guiLeft + 24, this.guiTop + 32, 79, this.fontRenderer.FONT_HEIGHT);
         this.name.setEnableBackgroundDrawing(false);
         this.name.setMaxStringLength(32);
         this.name.setTextColor(0xFFFFFF);
         this.name.setVisible(true);
         this.name.setFocused(true);
+
+        // Laid out again on a resize, while the server goes by the name typed before.
+        if (previous != null) {
+            this.name.setText(previous.getText());
+            this.name.setCursorPosition(previous.getCursorPosition());
+            this.name.setSelectionPos(previous.getSelectionEnd());
+            this.name.setFocused(previous.isFocused());
+        }
     }
 
     @Override
