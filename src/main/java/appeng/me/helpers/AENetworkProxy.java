@@ -42,6 +42,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 
@@ -113,14 +114,25 @@ public class AENetworkProxy implements IGridBlock {
         this.isReady = true;
 
         // send orientation based directionality to the node.
+        boolean turned = false;
         if (this.gp instanceof IOrientable) {
             final IOrientable ori = (IOrientable) this.gp;
             if (ori.canBeRotated()) {
                 ori.setOrientation(ori.getForward(), ori.getUp());
+                turned = true;
             }
         }
 
         this.getNode();
+
+        // Turning a tile tells the blocks around it. One that cannot be turned tells them here: another mod's cable
+        // beside it looks for the node when it loads, finds none yet, and looks again only when told.
+        if (!turned && this.gp instanceof TileEntity) {
+            final TileEntity te = (TileEntity) this.gp;
+            if (te.getWorld() != null) {
+                Platform.notifyBlocksOfNeighbors(te.getWorld(), te.getPos());
+            }
+        }
     }
 
     public IGridNode getNode() {
