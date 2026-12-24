@@ -75,13 +75,16 @@ final class Spills {
         }
         // A chunk loaded after this world's last tick can be unloaded again before this one: its spills are
         // written back into it as it is saved (onChunkSave), never dropped into a chunk that is gone.
-        spills.removeIf(spill -> {
-            if (!event.world.isBlockLoaded(spill.pos)) {
-                return false;
+        // Each leaves the list before it is placed: a chest at a chunk's border loads the chunk beside it, which may
+        // add spills of its own here. Those wait for the next tick.
+        int next = 0;
+        for (int left = spills.size(); left > 0 && next < spills.size(); left--) {
+            if (event.world.isBlockLoaded(spills.get(next).pos)) {
+                place(event.world, spills.remove(next));
+            } else {
+                next++;
             }
-            place(event.world, spill);
-            return true;
-        });
+        }
         if (spills.isEmpty()) {
             this.pending.remove(event.world);
         }
