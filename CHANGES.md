@@ -40,6 +40,7 @@ All notable AE2UD changes are grouped by the version in which they first appeare
 - A molecular assembler remembers over a restart where a finished craft goes.
 - A machine's order survives up to three seconds without its crafting CPU, not two ticks.
 - Replacing an ingredient in a crafting pattern updates its result.
+- A pattern swapped for another in a Molecular Assembler's slot takes effect at once.
 
 **Networks and machines**
 

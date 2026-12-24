@@ -387,16 +387,15 @@ public class TileMolecularAssembler extends AENetworkInvTile implements IUpgrade
         final ItemStack is = this.patternInv.getStackInSlot(0);
 
         if (!is.isEmpty() && is.getItem() instanceof ItemEncodedPattern) {
-            if (!ItemStack.areItemsEqual(is, this.myPattern)) {
+            if (!ItemStack.areItemStacksEqual(is, this.myPattern)) {
                 final World w = this.getWorld();
                 final ItemEncodedPattern iep = (ItemEncodedPattern) is.getItem();
                 final ICraftingPatternDetails ph = iep.getPatternForItem(is, w);
+                final boolean taken = ph != null && ph.isCraftable();
 
-                if (ph != null && ph.isCraftable()) {
-                    this.progress = 0;
-                    this.myPattern = is;
-                    this.myPlan = ph;
-                }
+                this.progress = 0;
+                this.myPattern = taken ? is : ItemStack.EMPTY;
+                this.myPlan = taken ? ph : null;
             }
         } else {
             this.progress = 0;
