@@ -25,7 +25,6 @@ import appeng.api.implementations.guiobjects.IPortableCell;
 import appeng.container.interfaces.IInventorySlotAware;
 import appeng.util.inv.IAEAppEngInventory;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.item.ItemStack;
 
 
 public class ContainerMEPortableCell extends ContainerMEMonitorable implements IInventorySlotAware {
@@ -55,15 +54,7 @@ public class ContainerMEPortableCell extends ContainerMEMonitorable implements I
 
     @Override
     public void detectAndSendChanges() {
-        final ItemStack currentItem = this.slot < 0 ? this.getPlayerInv().getCurrentItem() : this.getPlayerInv().getStackInSlot(this.slot);
-
-        if (this.portableCell == null || currentItem.isEmpty()) {
-            this.setValidContainer(false);
-        } else if (!this.portableCell.getItemStack().isEmpty() && currentItem != this.portableCell.getItemStack()) {
-            if (!ItemStack.areItemsEqual(this.portableCell.getItemStack(), currentItem)) {
-                this.setValidContainer(false);
-            }
-        }
+        this.verifyHost();
 
         // drain 1 ae t
         this.ticks++;

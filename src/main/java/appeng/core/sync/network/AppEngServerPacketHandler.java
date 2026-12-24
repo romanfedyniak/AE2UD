@@ -19,6 +19,7 @@
 package appeng.core.sync.network;
 
 
+import appeng.container.AEBaseContainer;
 import appeng.core.AELog;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.AppEngPacketHandlerBase;
@@ -47,6 +48,11 @@ public final class AppEngServerPacketHandler extends AppEngPacketHandlerBase imp
 
                 @Override
                 public void call(final AppEngPacket appEngPacket) {
+                    // Many packets act on the open screen, and what it is of may have gone earlier in this tick.
+                    if (player.openContainer instanceof AEBaseContainer
+                            && !((AEBaseContainer) player.openContainer).verifyHost()) {
+                        player.closeScreen();
+                    }
                     appEngPacket.serverPacketData(manager, appEngPacket, player);
                 }
             };

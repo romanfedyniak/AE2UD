@@ -26,7 +26,6 @@ import appeng.container.slot.SlotRestrictedInput;
 import appeng.util.Platform;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 
@@ -42,6 +41,7 @@ public class ContainerNetworkTool extends AEBaseContainer {
         super(ip, null, null);
         this.toolInv = te;
         this.toolSlot = ip.currentItem;
+        this.watchHostItem(te.getItemStack(), this.toolSlot, false);
 
         this.lockPlayerInventorySlot(ip.currentItem);
 
@@ -63,19 +63,7 @@ public class ContainerNetworkTool extends AEBaseContainer {
 
     @Override
     public void detectAndSendChanges() {
-        // The tool lives in the slot it was opened from. Another slot selected meanwhile (the server takes that
-        // packet whatever screen is open) is not the tool, even when it holds an equal one.
-        final ItemStack currentItem = this.getPlayerInv().getStackInSlot(this.toolSlot);
-
-        if (this.getPlayerInv().currentItem != this.toolSlot) {
-            this.setValidContainer(false);
-        } else if (currentItem != this.toolInv.getItemStack()) {
-            if (!currentItem.isEmpty() && mayRestoreHeld(this.getPlayerInv(), this.toolInv.getItemStack(), currentItem)) {
-                this.getPlayerInv().setInventorySlotContents(this.toolSlot, this.toolInv.getItemStack());
-            } else {
-                this.setValidContainer(false);
-            }
-        }
+        this.verifyHost();
 
         if (this.isValidContainer()) {
             final NBTTagCompound data = Platform.openNbtData(this.toolInv.getItemStack());
@@ -83,6 +71,15 @@ public class ContainerNetworkTool extends AEBaseContainer {
         }
 
         super.detectAndSendChanges();
+    }
+
+    /**
+     * The tool lives in the slot it was opened from. Another slot selected meanwhile (the server takes that
+     * packet whatever screen is open) is not the tool, even when it holds an equal one.
+     */
+    @Override
+    protected boolean isHostPresent() {
+        return this.getPlayerInv().currentItem == this.toolSlot && super.isHostPresent();
     }
 
     @Override

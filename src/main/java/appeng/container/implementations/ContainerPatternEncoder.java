@@ -160,7 +160,7 @@ public abstract class ContainerPatternEncoder extends ContainerMEMonitorable imp
     @Override
     public ItemStack slotClick(final int slotId, final int dragType, final ClickType clickType, final EntityPlayer player) {
         if (Platform.isServer() && clickType == ClickType.PICKUP && slotId >= 0 && slotId < this.inventorySlots.size()
-                && this.inventorySlots.get(slotId) == this.patternSlotIN
+                && this.inventorySlots.get(slotId) == this.patternSlotIN && this.verifyHost()
                 && this.unencode(player, dragType != 1)) {
             return ItemStack.EMPTY;
         }

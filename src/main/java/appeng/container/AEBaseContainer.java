@@ -33,6 +33,7 @@ import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IPartHost;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
@@ -40,6 +41,7 @@ import appeng.api.storage.MEStorage;
 import appeng.client.me.SlotME;
 import appeng.container.guisync.GuiSync;
 import appeng.container.guisync.SyncData;
+import appeng.container.interfaces.IInventorySlotAware;
 import appeng.container.slot.*;
 import appeng.container.slot.SlotRestrictedInput.PlacableItemType;
 import appeng.core.AELog;
@@ -62,6 +64,7 @@ import appeng.util.inv.GenericStackInv;
 import appeng.util.inv.WrapperCursorItemHandler;
 import appeng.util.inv.WrapperFilteredItemHandler;
 import appeng.util.inv.filter.IAEItemFilter;
+import baubles.api.BaublesApi;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -69,6 +72,7 @@ import net.minecraft.inventory.*;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatAllowedCharacters;
+import net.minecraft.world.World;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.wrapper.PlayerInvWrapper;
 import net.minecraftforge.items.wrapper.PlayerMainInvWrapper;
@@ -109,6 +113,11 @@ public abstract class AEBaseContainer extends Container {
     private AEKey clientRequestedTargetItem = null;
     private int syncHeld;
     private boolean syncWanted;
+    /** The item this screen is of and the slot it has to stay in, null for a screen of no item. */
+    @Nullable
+    private ItemStack hostItem;
+    private int hostItemSlot;
+    private boolean hostItemWorn;
 
     public AEBaseContainer(final InventoryPlayer ip, final TileEntity myTile, final IPart myPart) {
         this(ip, myTile, myPart, null);
@@ -121,6 +130,7 @@ public abstract class AEBaseContainer extends Container {
         this.obj = gio;
         this.mySrc = new PlayerSource(ip.player, this.getActionHost());
         this.prepareSync();
+        this.watchHostItem();
     }
 
     protected IActionHost getActionHost() {
@@ -165,6 +175,95 @@ public abstract class AEBaseContainer extends Container {
         this.mySrc = new PlayerSource(ip.player, this.getActionHost());
 
         this.prepareSync();
+        this.watchHostItem();
+    }
+
+    private void watchHostItem() {
+        if (this.obj instanceof IInventorySlotAware) {
+            final IInventorySlotAware where = (IInventorySlotAware) this.obj;
+            this.watchHostItem(this.obj.getItemStack(), where.getInventorySlot(), where.isBaubleSlot());
+        }
+    }
+
+    /**
+     * Names the item this screen is of, for one opened without an {@link IInventorySlotAware} object.
+     *
+     * @param slot the player's inventory slot (their bauble slot if {@code worn}), below zero for the hand.
+     */
+    protected final void watchHostItem(final ItemStack item, final int slot, final boolean worn) {
+        this.hostItem = item;
+        this.hostItemSlot = slot;
+        this.hostItemWorn = worn;
+    }
+
+    /**
+     * Whether what this screen is of is still there: the machine in the world, the part on its bus, the item in
+     * its slot. A screen that holds more than that (a network tool beside the machine) adds it here.
+     */
+    protected boolean isHostPresent() {
+        if (this.tileEntity != null && !isInWorld(this.tileEntity)) {
+            return false;
+        }
+        if (this.part instanceof AEBasePart) {
+            final AEBasePart basePart = (AEBasePart) this.part;
+            final IPartHost bus = basePart.getHost();
+            if (bus == null || bus.getPart(basePart.getSide()) != basePart || !isInWorld(basePart.getTile())) {
+                return false;
+            }
+        }
+        return this.hostItem == null || this.isInSlot(this.hostItem, this.hostItemSlot, this.hostItemWorn);
+    }
+
+    /**
+     * Asks {@link #isHostPresent} and closes the screen once the answer is no. A machine is taken down or an item
+     * leaves its slot between two ticks, and what comes from the client in the rest of that tick still finds the
+     * screen open over contents that went elsewhere: whatever moves items asks here first. The client's own
+     * stacks are replaced with every update, so there the answer is always yes.
+     */
+    public final boolean verifyHost() {
+        if (Platform.isClient() || this.isHostPresent()) {
+            return true;
+        }
+        this.setValidContainer(false);
+        return false;
+    }
+
+    private static boolean isInWorld(@Nullable final TileEntity tile) {
+        if (tile == null || tile.isInvalid()) {
+            return false;
+        }
+        final World world = tile.getWorld();
+        return world != null && world.isBlockLoaded(tile.getPos()) && world.getTileEntity(tile.getPos()) == tile;
+    }
+
+    /**
+     * Whether the stack a screen was opened with is still in its slot. Taken out by a split (dropped, pulled by a
+     * pipe) it leaves the same object behind with nothing in it, so being that object is not enough. An exact
+     * copy something put in its place gives way to it again, see {@link #mayRestoreHeld}.
+     */
+    protected final boolean isInSlot(final ItemStack item, final int slot, final boolean worn) {
+        if (item.isEmpty()) {
+            return false;
+        }
+        final InventoryPlayer inventory = this.getInventoryPlayer();
+        final ItemStack current;
+        if (worn) {
+            current = BaublesApi.getBaublesHandler(inventory.player).getStackInSlot(slot);
+        } else {
+            current = slot < 0 ? inventory.getCurrentItem() : inventory.getStackInSlot(slot);
+        }
+        if (current == item) {
+            return true;
+        }
+        if (current.isEmpty() || !mayRestoreHeld(inventory, item, current)) {
+            return false;
+        }
+        if (worn) {
+            BaublesApi.getBaublesHandler(inventory.player).setStackInSlot(slot, item);
+        } else {
+            inventory.setInventorySlotContents(slot < 0 ? inventory.currentItem : slot, item);
+        }
+        return true;
     }
 
     @Nullable
@@ -386,9 +485,7 @@ public abstract class AEBaseContainer extends Container {
         this.sendCustomName();
 
         if (Platform.isServer()) {
-            if (this.tileEntity != null && this.tileEntity.getWorld().getTileEntity(this.tileEntity.getPos()) != this.tileEntity) {
-                this.setValidContainer(false);
-            }
+            this.verifyHost();
 
             for (final IContainerListener listener : this.listeners) {
                 for (final SyncData sd : this.syncData.values()) {
@@ -402,7 +499,7 @@ public abstract class AEBaseContainer extends Container {
 
     @Override
     public ItemStack transferStackInSlot(final EntityPlayer p, final int idx) {
-        if (Platform.isClient()) {
+        if (Platform.isClient() || !this.verifyHost()) {
             return ItemStack.EMPTY;
         }
 
@@ -723,6 +820,10 @@ public abstract class AEBaseContainer extends Container {
     }
 
     public void doAction(final EntityPlayerMP player, final InventoryAction action, final int slot, final long id) {
+        if (!this.verifyHost()) {
+            return;
+        }
+
         if (slot >= 0 && slot < this.inventorySlots.size()) {
             final Slot s = this.getSlot(slot);
 
@@ -1714,6 +1815,10 @@ public abstract class AEBaseContainer extends Container {
     }
 
     public void swapSlotContents(final int slotA, final int slotB) {
+        if (!this.verifyHost()) {
+            return;
+        }
+
         final Slot a = this.getSlot(slotA);
         final Slot b = this.getSlot(slotB);
 
@@ -1789,6 +1894,9 @@ public abstract class AEBaseContainer extends Container {
     @Override
     public ItemStack slotClick(int slotId, int dragType, ClickType clickTypeIn, @NotNull EntityPlayer player) {
         if (clickTypeIn == ClickType.SWAP && this.locked.contains(dragType)) {
+            return ItemStack.EMPTY;
+        }
+        if (!this.verifyHost()) {
             return ItemStack.EMPTY;
         }
         if (slotId >= 0) {

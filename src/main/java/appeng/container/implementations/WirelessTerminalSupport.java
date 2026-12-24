@@ -32,7 +32,6 @@ import appeng.util.ItemToggle;
 import appeng.util.Platform;
 import appeng.util.inv.IAEAppEngInventory;
 import appeng.util.inv.InvOperation;
-import baubles.api.BaublesApi;
 
 /**
  * Everything a screen opened from a wireless terminal has to do whatever screen it is: hold on to the item it
@@ -47,7 +46,6 @@ public final class WirelessTerminalSupport implements IAEAppEngInventory {
     private final AEBaseContainer container;
     private final WirelessTerminalGuiObject terminal;
     private final UpgradeInventory upgrades;
-    private final int slot;
 
     private double powerMultiplier = 0.5;
     private int ticks = 0;
@@ -62,10 +60,8 @@ public final class WirelessTerminalSupport implements IAEAppEngInventory {
             if (!terminal.isBaubleSlot()) {
                 container.lockPlayerInventorySlot(slotIndex);
             }
-            this.slot = slotIndex;
         } else {
             container.lockPlayerInventorySlot(container.getPlayerInv().currentItem);
-            this.slot = -1;
         }
 
         this.upgrades = new StackUpgradeInventory(terminal.getItemStack(), this, upgradeSlots);
@@ -94,28 +90,7 @@ public final class WirelessTerminalSupport implements IAEAppEngInventory {
      * is still in reach. Closes the screen itself when one of those stops being true.
      */
     public void tick() {
-        final ItemStack currentItem;
-        if (this.terminal.isBaubleSlot()) {
-            currentItem = BaublesApi.getBaublesHandler(this.container.getPlayerInv().player).getStackInSlot(this.slot);
-        } else {
-            currentItem = this.slot < 0 ? this.container.getPlayerInv().getCurrentItem()
-                    : this.container.getPlayerInv().getStackInSlot(this.slot);
-        }
-
-        if (currentItem.isEmpty()) {
-            this.container.setValidContainer(false);
-        } else if (!this.terminal.getItemStack().isEmpty() && currentItem != this.terminal.getItemStack()) {
-            if (AEBaseContainer.mayRestoreHeld(this.container.getPlayerInv(), this.terminal.getItemStack(), currentItem)) {
-                if (this.terminal.isBaubleSlot()) {
-                    BaublesApi.getBaublesHandler(this.container.getPlayerInv().player)
-                            .setStackInSlot(this.slot, this.terminal.getItemStack());
-                } else {
-                    this.container.getPlayerInv().setInventorySlotContents(this.slot, this.terminal.getItemStack());
-                }
-            } else {
-                this.container.setValidContainer(false);
-            }
-        }
+        this.container.verifyHost();
 
         // drain 1 ae t
         this.ticks++;

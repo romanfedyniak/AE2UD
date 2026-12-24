@@ -267,7 +267,8 @@ public class AppEngSlot extends Slot {
             }
         }
 
-        if (this.isSlotEnabled()) {
+        // Mods that move stacks by packets of their own ask the slot, not the screen.
+        if (this.isSlotEnabled() && (this.getContainer() == null || this.getContainer().verifyHost())) {
             return !this.itemHandler.extractItem(this.index, Integer.MAX_VALUE, true).isEmpty();
         }
         return false;
