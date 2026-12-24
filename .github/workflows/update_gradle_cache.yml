@@ -25,7 +25,7 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: 'zulu'
-          java-version: '21' # the Gradle process only; the mod still compiles to Java 8 bytecode
+          java-version: '25' # the Gradle process only; the mod still compiles to Java 8 bytecode
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
