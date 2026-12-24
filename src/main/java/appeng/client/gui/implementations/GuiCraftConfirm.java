@@ -624,12 +624,14 @@ public class GuiCraftConfirm extends AEBaseGui implements IKeyUnderMouse {
 
     @Override
     protected void keyTyped(final char character, final int key) throws IOException {
+        // Asked before either field sees the key: Enter takes the focus out of the one it is typed in.
+        final boolean searchingPlan = this.searchField != null && this.searchField.isFocused();
+        final boolean searching = searchingPlan || this.cpuTable.isSearchFocused();
         if (this.cpuTable.keyTyped(character, key)) {
             return;
         }
 
-        final boolean searching = this.searchField != null && this.searchField.isFocused();
-        if (searching && this.searchField.textboxKeyTyped(character, key)) {
+        if (searchingPlan && this.searchField.textboxKeyTyped(character, key)) {
             this.setScrollBar();
             return;
         }
