@@ -212,7 +212,8 @@ public final class PatternUpload {
         }
 
         setEncodedIn(from, host, ItemStack.EMPTY);
-        UNDO.put(player, new Undo(target, one));
+        // A copy: the container keeps the stack it was given, and a player can take that one out and let it grow.
+        UNDO.put(player, new Undo(target, one.copy()));
         return true;
     }
 
