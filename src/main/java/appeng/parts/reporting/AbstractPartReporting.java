@@ -214,7 +214,12 @@ public abstract class AbstractPartReporting extends AEBasePart implements IPartM
     private final int blockLight(final int emit) {
         if (this.opacity < 0) {
             final TileEntity te = this.getTile();
-            this.opacity = 255 - te.getWorld().getBlockLightOpacity(te.getPos().offset(this.getSide().getFacing()));
+            final BlockPos facing = te.getPos().offset(this.getSide().getFacing());
+            // Asking would load the chunk; it is asked again at the next update.
+            if (!te.getWorld().isBlockLoaded(facing)) {
+                return emit;
+            }
+            this.opacity = 255 - te.getWorld().getBlockLightOpacity(facing);
         }
 
         return (int) (emit * (this.opacity / 255.0f));
