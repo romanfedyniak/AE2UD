@@ -6,9 +6,6 @@ import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.entity.player.EntityPlayer;
 
 import java.io.IOException;
@@ -44,9 +41,7 @@ public class PacketCraftingCPUsUpdate extends AppEngPacket {
 
     @Override
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        final GuiScreen gs = Minecraft.getMinecraft().currentScreen;
-
-        if (gs instanceof GuiContainer gc && gc.inventorySlots instanceof ICraftingCPUTableHost host) {
+        if (player.openContainer instanceof ICraftingCPUTableHost host) {
             host.getCPUTable().postCPUUpdate(this.cpus);
         }
     }

@@ -65,6 +65,7 @@ import appeng.util.inv.WrapperCursorItemHandler;
 import appeng.util.inv.WrapperFilteredItemHandler;
 import appeng.util.inv.filter.IAEItemFilter;
 import baubles.api.BaublesApi;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -73,6 +74,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatAllowedCharacters;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.wrapper.PlayerInvWrapper;
 import net.minecraftforge.items.wrapper.PlayerMainInvWrapper;
@@ -118,6 +121,8 @@ public abstract class AEBaseContainer extends Container {
     private ItemStack hostItem;
     private int hostItemSlot;
     private boolean hostItemWorn;
+    @SideOnly(Side.CLIENT)
+    private GuiScreen screen;
 
     public AEBaseContainer(final InventoryPlayer ip, final TileEntity myTile, final IPart myPart) {
         this(ip, myTile, myPart, null);
@@ -264,6 +269,21 @@ public abstract class AEBaseContainer extends Container {
             inventory.setInventorySlotContents(slot < 0 ? inventory.currentItem : slot, item);
         }
         return true;
+    }
+
+    /**
+     * The screen that draws this container. Another one (HEI's recipes, a pattern's view) may stand over it for a
+     * while, and what the server sends for it in the meantime is sent once.
+     */
+    @Nullable
+    @SideOnly(Side.CLIENT)
+    public GuiScreen getScreen() {
+        return this.screen;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public void setScreen(final GuiScreen screen) {
+        this.screen = screen;
     }
 
     @Nullable

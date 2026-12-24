@@ -19,6 +19,7 @@
 package appeng.core.sync.packets;
 
 
+import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.implementations.GuiCraftingTree;
 import appeng.core.AELog;
 import appeng.core.sync.AppEngPacket;
@@ -27,7 +28,6 @@ import appeng.core.sync.network.INetworkInfo;
 import appeng.crafting.tree.CraftingPlanTree;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayer;
 
@@ -80,7 +80,7 @@ public class PacketCraftingPlanTree extends AppEngPacket {
 
     @Override
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        final GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        final GuiScreen screen = AEBaseGui.ofOpenContainer(player);
 
         if (this.tree != null && screen instanceof GuiCraftingTree gui) {
             gui.postTree(this.tree);

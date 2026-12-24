@@ -19,6 +19,7 @@
 package appeng.core.sync.packets;
 
 
+import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.implementations.GuiInterfaceConfigurationTerminal;
 import appeng.client.gui.implementations.GuiPatternAccessTerminal;
 import appeng.client.gui.implementations.GuiPatternUpload;
@@ -26,7 +27,6 @@ import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.CompressedStreamTools;
@@ -94,7 +94,7 @@ public class PacketCompressedNBT extends AppEngPacket {
     @Override
     @SideOnly(Side.CLIENT)
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        final GuiScreen gs = Minecraft.getMinecraft().currentScreen;
+        final GuiScreen gs = AEBaseGui.ofOpenContainer(player);
 
         if (gs instanceof GuiPatternAccessTerminal) {
             ((GuiPatternAccessTerminal) gs).postUpdate(this.in);

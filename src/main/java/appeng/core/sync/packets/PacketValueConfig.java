@@ -23,6 +23,7 @@ import appeng.api.config.FuzzyMode;
 import appeng.api.config.Settings;
 import appeng.api.util.IConfigManager;
 import appeng.api.util.IConfigurableObject;
+import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.implementations.GuiCraftingCPU;
 import appeng.client.gui.implementations.GuiOreDictStorageBus;
 import appeng.container.AEBaseContainer;
@@ -36,7 +37,6 @@ import appeng.helpers.patternmultiplier.PatternMultiplierHost;
 import appeng.helpers.patternmultiplier.PatternMultiplierTab;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
@@ -267,12 +267,12 @@ public class PacketValueConfig extends AppEngPacket {
         } else if (this.Name.startsWith("SyncDat.")) {
             ((AEBaseContainer) c).stringSync(Integer.parseInt(this.Name.substring(8)), this.Value);
         } else if (this.Name.equals("CraftingStatus") && this.Value.equals("Clear")) {
-            final GuiScreen gs = Minecraft.getMinecraft().currentScreen;
+            final GuiScreen gs = AEBaseGui.ofOpenContainer(player);
             if (gs instanceof GuiCraftingCPU) {
                 ((GuiCraftingCPU) gs).clearItems();
             }
         } else if (this.Name.equals("OreDictStorageBus.sendRegex")) {
-            final GuiScreen gs = Minecraft.getMinecraft().currentScreen;
+            final GuiScreen gs = AEBaseGui.ofOpenContainer(player);
             if (gs instanceof GuiOreDictStorageBus) {
                 ((GuiOreDictStorageBus) gs).fillRegex(this.Value);
             }

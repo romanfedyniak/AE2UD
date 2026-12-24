@@ -167,6 +167,21 @@ public abstract class AEBaseGui extends GuiContainer implements IMTModGuiContain
 
     public AEBaseGui(final Container container) {
         super(container);
+        if (container instanceof AEBaseContainer) {
+            ((AEBaseContainer) container).setScreen(this);
+        }
+    }
+
+    /**
+     * The screen of the window the server has open, which is where its updates belong: not always the one shown,
+     * as HEI's recipes or a pattern's view may stand over it.
+     */
+    @Nullable
+    public static GuiScreen ofOpenContainer(final EntityPlayer player) {
+        final GuiScreen screen = player.openContainer instanceof AEBaseContainer
+                ? ((AEBaseContainer) player.openContainer).getScreen()
+                : null;
+        return screen != null ? screen : Minecraft.getMinecraft().currentScreen;
     }
 
     protected static String join(final Collection<String> toolTip, final String delimiter) {
