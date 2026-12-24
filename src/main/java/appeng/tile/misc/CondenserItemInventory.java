@@ -24,10 +24,14 @@ import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
+import appeng.api.storage.IStorageChangeSource;
 import appeng.api.storage.MEStorage;
+import appeng.me.storage.StorageChangeListeners;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
+
+import javax.annotation.Nullable;
 
 
 /**
@@ -39,15 +43,61 @@ import net.minecraft.util.text.TextComponentString;
  * power via {@link AEKey#getAmountPerOperation()} (the renamed {@code IStorageChannel#transferFactor()}) exactly
  * like the old {@code CondenserVoidInventory} did.
  * <p/>
- * No listener bookkeeping is needed any more either: whichever grid mounts this (through a storage bus) diffs its
- * {@link #getAvailableStacks(KeyCounter)} snapshot itself, the same way {@code SecurityStationInventory} does.
+ * It says itself what changes, which is the output slot alone: a network counting for it would take what it was given
+ * for stored, and never hear of the singularities made out of it.
  */
-class CondenserItemInventory implements MEStorage {
+class CondenserItemInventory implements MEStorage, IStorageChangeSource {
 
     private final TileCondenser target;
+    private final StorageChangeListeners listeners = new StorageChangeListeners();
+    /** The output slot as the listeners know it. */
+    @Nullable
+    private AEItemKey knownKey;
+    private int knownCount;
 
     CondenserItemInventory(final TileCondenser te) {
         this.target = te;
+    }
+
+    @Override
+    public void addChangeListener(final Listener listener) {
+        if (this.listeners.isEmpty()) {
+            this.readOutput();
+        }
+        this.listeners.addChangeListener(listener);
+    }
+
+    @Override
+    public void removeChangeListener(final Listener listener) {
+        this.listeners.removeChangeListener(listener);
+    }
+
+    /** The output slot changed, whoever did it. */
+    void outputChanged() {
+        if (this.listeners.isEmpty()) {
+            return;
+        }
+
+        final AEItemKey oldKey = this.knownKey;
+        final int oldCount = this.knownCount;
+        this.readOutput();
+
+        if (oldKey != null && oldKey.equals(this.knownKey)) {
+            this.listeners.post(oldKey, this.knownCount - oldCount);
+            return;
+        }
+        if (oldKey != null) {
+            this.listeners.post(oldKey, -oldCount);
+        }
+        if (this.knownKey != null) {
+            this.listeners.post(this.knownKey, this.knownCount);
+        }
+    }
+
+    private void readOutput() {
+        final ItemStack stack = this.target.getOutputSlot().getStackInSlot(0);
+        this.knownKey = stack.isEmpty() ? null : AEItemKey.of(stack);
+        this.knownCount = stack.getCount();
     }
 
     @Override

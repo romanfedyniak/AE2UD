@@ -105,6 +105,7 @@ public class TileCondenser extends AEBaseInvTile implements IConfigManagerHost, 
     }
 
     public void addPower(final double rawPower) {
+        final double before = this.getStoredPower();
         this.setStoredPower(this.getStoredPower() + rawPower);
         this.setStoredPower(Math.max(0.0, Math.min(this.getStorage(), this.getStoredPower())));
 
@@ -117,6 +118,10 @@ public class TileCondenser extends AEBaseInvTile implements IConfigManagerHost, 
             } else {
                 break;
             }
+        }
+
+        if (this.getStoredPower() != before) {
+            this.saveChanges();
         }
     }
 
@@ -178,6 +183,7 @@ public class TileCondenser extends AEBaseInvTile implements IConfigManagerHost, 
                     removed.shrink(output.getCount());
                 }
             }
+            this.meHandler.itemInventory.outputChanged();
         }
     }
 
