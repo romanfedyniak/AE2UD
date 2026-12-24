@@ -30,6 +30,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.INetHandler;
 import net.minecraft.network.PacketThreadUtil;
 import net.minecraftforge.fml.common.network.internal.FMLProxyPacket;
+import net.minecraftforge.fml.relauncher.Side;
 
 import java.lang.reflect.InvocationTargetException;
 
@@ -42,7 +43,7 @@ public final class AppEngServerPacketHandler extends AppEngPacketHandlerBase imp
 
         try {
             final int packetType = stream.readInt();
-            final AppEngPacket pack = PacketTypes.getPacket(packetType).parsePacket(stream);
+            final AppEngPacket pack = PacketTypes.getPacket(packetType).parsePacket(stream, Side.SERVER);
 
             final PacketCallState callState = new PacketCallState() {
 
