@@ -504,7 +504,12 @@ public class PartP2PInterface extends PartP2PTunnel<PartP2PInterface> implements
         }
 
         final InventoryAdaptor ad = InventoryAdaptor.getAdaptor(te, facing);
-        return ad != null && !(blocking && DualityInterface.invIsBlocked(ad, te, facing));
+        if (ad == null) {
+            // A tank or a mana pool: accept() fills it with a pattern of fluids alone.
+            final DualityInterface served = this.getServedInterface();
+            return served != null && served.freeForOtherTypes(this.getTile(), this.getSide().getFacing());
+        }
+        return !(blocking && DualityInterface.invIsBlocked(ad, te, facing));
     }
 
     /**

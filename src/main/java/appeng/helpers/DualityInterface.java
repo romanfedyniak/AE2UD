@@ -1722,7 +1722,7 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
                             break;
                         }
                     }
-                } else if (te != null && this.freeForOtherTypes(s)) {
+                } else if (te != null && this.freeForOtherTypes(this.iHost.getTileEntity(), s)) {
                     allAreBusy = false;
                     break;
                 }
@@ -1804,17 +1804,17 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         return holdsAnyOf(this.iHost.getTileEntity(), side, types);
     }
 
-    /** The same for a block pushing from {@code self}, which an interface tunnel's output does too. */
     /**
      * For a neighbour without item slots - a tank, a mana pool - which {@link #pushPattern} hands a pattern of those
      * types alone: free when it can hold one of the types the patterns here push, and none of them is in it.
+     *
+     * @param self the block pushing: the interface, or an interface tunnel's output that stands in for it
      */
-    private boolean freeForOtherTypes(final EnumFacing side) {
+    public boolean freeForOtherTypes(final TileEntity self, final EnumFacing side) {
         if (this.pushedTypes.isEmpty()) {
             return false;
         }
 
-        final TileEntity self = this.iHost.getTileEntity();
         final Map<AEKeyType, ExternalStorageStrategy> strategies = StackWorldBehaviors
                 .createExternalStorageStrategies(self.getWorld(), self.getPos().offset(side), side.getOpposite());
 
@@ -1834,6 +1834,7 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         return takesTypes;
     }
 
+    /** The same for a block pushing from {@code self}, which an interface tunnel's output does too. */
     public static boolean holdsAnyOf(final TileEntity self, final EnumFacing side, final Set<AEKeyType> types) {
         if (types.isEmpty()) {
             return false;
