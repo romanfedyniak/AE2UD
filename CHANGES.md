@@ -14,6 +14,60 @@ All notable AE2UD changes are grouped by the version in which they first appeare
 - Back up the world before installing or updating the mod.
 - **What a storage cell holds is kept in the world's `AE2/cells` folder, not in the cell item.** Every cell a world touches moves there. Going back to an older version shows those cells empty, a backup or copy of the world without that folder loses them, and a cell item taken to another world or server arrives empty.
 
+## Unreleased
+
+**Items lost or doubled**
+
+- **ME Interfaces, interface P2P tunnels, export buses and formation planes save their stock, waiting ingredients
+  and crafting links.** A restart could bring back or lose what had gone through them since the last save. The
+  condenser saves its stored power too.
+- **A window takes no more clicks once its machine, part or item is gone.** This also covers the windows of addons.
+- A cell or storage bus with an Overflow Destruction Card no longer goes on destroying items while another cell of
+  the same priority has room.
+- Taking an uploaded pattern back gives one pattern, not a whole stack.
+- Crafting from the pattern terminal's preview returns the ingredients to the player when the network cannot take
+  them back, instead of deleting them.
+- A crafting CPU that lost part of its blocks to a chunk unload can no longer be cancelled from an open screen.
+
+**Crafting**
+
+- A job whose pattern feeds itself no longer hangs when several machines use its result.
+- A crafting plan waiting for a free CPU no longer keeps an interface slot from being filled from the network, and
+  is dropped when the slot is set to something else.
+- "Lock until the result returns" unlocks for gas, essentia and every other key type. "Lock until pulse" is not
+  unlocked by a constant signal.
+- A blocking interface pushes patterns of fluids alone through an interface P2P tunnel into tanks and mana pools.
+- A molecular assembler remembers over a restart where a finished craft goes.
+- A machine's order survives up to three seconds without its crafting CPU, not two ticks.
+- Replacing an ingredient in a crafting pattern updates its result.
+
+**Networks and machines**
+
+- A storage bus on a Matter Condenser no longer counts destroyed items as stored, and lists the singularities and
+  matter balls made.
+- Several toggle buses on one lever all follow the signal.
+- A level emitter set to energy no longer compares the number of items after a channel or power change.
+- Other mods' cables find energy cells and addon machines again after a chunk reload.
+- Terminals, monitors, panels and redstone locked interfaces no longer load the chunk beside them.
+- Networks on servers that tick regions in parallel no longer share storage records, and planes of one owner no
+  longer take each other's tool.
+- A Matter Cannon or an Entropy Manipulator in a dispenser no longer changes blocks in a claim it stands outside
+  of. A Matter Cannon in a dispenser facing up or down shoots out of the front instead of through the dispenser.
+- Packets meant for players are refused when a client sends them to the server.
+- An old world with spilled items at a chunk border no longer crashes the server while it is carried over.
+
+**Interface**
+
+- The crafting status screen follows its terminal when the network splits, and lists only the CPUs of the
+  terminal's own network.
+- Enter in the CPU search of the crafting plan no longer starts the job.
+- Crafting and terminal windows keep getting updates while HEI's recipes are open over them.
+- The Interface Configuration Terminal's search follows changed slots, and its messages are translated.
+- Amount fields understand expressions that start with two brackets.
+- The Quartz Cutting Knife and the rename window keep the typed name when the game window is resized.
+- Potions and other fluids coloured by their data show their own colour.
+- Players see the right number of items left when a magnet or a portable cell takes part of a stack.
+
 ## 1.6.24 - 2026-12-16
 
 **Performance**
