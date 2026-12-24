@@ -211,14 +211,17 @@ public final class PatternEdits {
         if (!changedIn && !changedOut) {
             return Replacement.NONE;
         }
-        if (crafting && !isRecipe(newIn, world)) {
-            return Replacement.INVALID;
+        if (crafting) {
+            // Another ingredient can make another thing, which is what the pattern is for from now on.
+            final ItemStack result = craftingResult(newIn, world);
+            if (result.isEmpty()) {
+                return Replacement.INVALID;
+            }
+            newOut.appendTag(ItemStackHelper.stackToNBT(result));
         }
         if (apply) {
             tag.setTag("in", newIn);
-            if (!crafting) {
-                tag.setTag("out", newOut);
-            }
+            tag.setTag("out", newOut);
         }
         return Replacement.OK;
     }
@@ -279,14 +282,15 @@ public final class PatternEdits {
         return fluid == null ? null : AEFluidKey.of(fluid);
     }
 
-    private static boolean isRecipe(final NBTTagList in, final World world) {
+    /** What the crafting grid makes, or nothing when that is no recipe. */
+    private static ItemStack craftingResult(final NBTTagList in, final World world) {
         if (in.tagCount() != 9) {
-            return false;
+            return ItemStack.EMPTY;
         }
         final InventoryCrafting grid = new InventoryCrafting(new ContainerNull(), 3, 3);
         for (int i = 0; i < 9; i++) {
             grid.setInventorySlotContents(i, ItemStackHelper.stackFromNBT(in.getCompoundTagAt(i)));
         }
-        return CraftingManager.findMatchingRecipe(grid, world) != null;
+        return CraftingManager.findMatchingResult(grid, world);
     }
 }

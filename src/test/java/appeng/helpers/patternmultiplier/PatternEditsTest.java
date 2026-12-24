@@ -10,6 +10,7 @@
 
 package appeng.helpers.patternmultiplier;
 
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -97,6 +98,27 @@ public final class PatternEditsTest {
         assertThat(in(pattern, 0).getCount(), is(5));
         assertThat(PatternEdits.replace(pattern, new ItemStack(Items.IRON_INGOT), new ItemStack(Items.APPLE), null,
                 false), is(PatternEdits.Replacement.NONE));
+    }
+
+    /** Birch slabs out of birch planks, not the oak ones the pattern was encoded with. */
+    @Test
+    public void aCraftingPatternMakesWhatItsNewRecipeMakes() {
+        final ItemStack oak = new ItemStack(Blocks.PLANKS, 1, 0);
+        final ItemStack pattern = processing(oak, new ItemStack(Blocks.WOODEN_SLAB, 6, 0));
+        final NBTTagList grid = new NBTTagList();
+        for (int i = 0; i < 9; i++) {
+            grid.appendTag(i < 3 ? ItemStackHelper.stackToNBT(oak) : new NBTTagCompound());
+        }
+        pattern.getTagCompound().setTag("in", grid);
+        pattern.getTagCompound().setBoolean("crafting", true);
+
+        assertThat(PatternEdits.replace(pattern, oak, new ItemStack(Blocks.PLANKS, 1, 2), null, true),
+                is(PatternEdits.Replacement.OK));
+        assertThat(out(pattern, 0).getMetadata(), is(2));
+        assertThat(out(pattern, 0).getCount(), is(6));
+        assertThat(PatternEdits.replace(pattern, new ItemStack(Blocks.PLANKS, 1, 2), new ItemStack(Items.APPLE), null,
+                true), is(PatternEdits.Replacement.INVALID));
+        assertThat(out(pattern, 0).getMetadata(), is(2));
     }
 
     private static ItemStack processing(final ItemStack in, final ItemStack out) {
