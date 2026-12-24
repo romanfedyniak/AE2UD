@@ -42,6 +42,12 @@ public class MathExpressionParserTest {
             "- - - - - 5|failed", // not able to handle multiple negations, may fix in the future
             "-(-(-(-2)))|failed", // not able to handle multiple negations, may fix in the future
             "1 - -1|2",
+            "((1+2)*3)|9",
+            "((64*9)+5)*2|1162",
+            "((2))|2",
+            "(1+2)*3|9",
+            "3(1+2)|failed",
+            "12(3+4)|failed",
             "1 + -(2|failed"
     }, delimiter = '|')
     void testMath(String expression, String expected) {
