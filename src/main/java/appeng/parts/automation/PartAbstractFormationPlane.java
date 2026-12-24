@@ -307,8 +307,12 @@ public abstract class PartAbstractFormationPlane extends PartUpgradeable
         final long amount = this.placementAmount(what);
 
         try {
-            return this.craftingTracker.handleCrafting(slot, amount, what, () -> !this.blocked,
+            final boolean ordered = this.craftingTracker.handleCrafting(slot, amount, what, () -> !this.blocked,
                     this.getTile().getWorld(), this.getProxy().getGrid(), cg, this.source);
+            if (ordered) {
+                this.getHost().markForSave();
+            }
+            return ordered;
         } catch (final GridAccessException e) {
             return false;
         }
@@ -330,6 +334,7 @@ public abstract class PartAbstractFormationPlane extends PartUpgradeable
     @Override
     public void jobStateChange(final ICraftingLink link) {
         this.craftingTracker.jobStateChange(link);
+        this.getHost().markForSave();
     }
 
     /**

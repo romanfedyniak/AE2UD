@@ -380,6 +380,7 @@ public class PartP2PInterface extends PartP2PTunnel<PartP2PInterface> implements
         this.lastRan = patternDetails;
         this.pushItemsOut();
         if (this.hasItemsToSend()) {
+            this.markForSaving();
             try {
                 this.getProxy().getTick().wakeDevice(this.getProxy().getNode());
             } catch (final GridAccessException ignored) {
@@ -422,27 +423,31 @@ public class PartP2PInterface extends PartP2PTunnel<PartP2PInterface> implements
      * Drains the queue into the machine in front. Mirrors {@code DualityInterface.pushItemsOut} minus the
      * neighbouring-network case: a tunnel is never pointed at another network's interface, because such an
      * interface answers as a machine and is fed the table whole.
+     *
+     * @return whether anything left the queue
      */
-    private void pushItemsOut() {
-        this.pendingExtras.push(this.getTile(), this.getSide().getFacing());
+    private boolean pushItemsOut() {
+        boolean moved = this.pendingExtras.push(this.getTile(), this.getSide().getFacing());
         if (this.waitingToSend.isEmpty()) {
-            return;
+            return moved;
         }
 
         final TileEntity te = this.getFacingTile();
         if (te == null) {
-            return;
+            return moved;
         }
 
         final InventoryAdaptor ad = InventoryAdaptor.getAdaptor(te, this.getFacingSide());
         if (ad == null) {
-            return;
+            return moved;
         }
 
         final Iterator<ItemStack> i = this.waitingToSend.iterator();
         while (i.hasNext()) {
             final ItemStack whatToSend = i.next();
+            final int waiting = whatToSend.getCount();
             final ItemStack result = ad.addItems(whatToSend);
+            moved |= result.getCount() != waiting;
 
             if (result.isEmpty()) {
                 i.remove();
@@ -451,6 +456,13 @@ public class PartP2PInterface extends PartP2PTunnel<PartP2PInterface> implements
                 whatToSend.setTagCompound(result.getTagCompound());
             }
         }
+        return moved;
+    }
+
+    /** The queue changes with every pattern, so only the chunk is marked; the blocks around need not hear of it. */
+    private void markForSaving() {
+        final TileEntity te = this.getTile();
+        te.getWorld().markChunkDirty(te.getPos(), te);
     }
 
     /** Whether nothing more can be pushed at the moment - what the served interface reports as being busy. */
@@ -619,7 +631,9 @@ public class PartP2PInterface extends PartP2PTunnel<PartP2PInterface> implements
             return TickRateModulation.SLEEP;
         }
 
-        this.pushItemsOut();
+        if (this.pushItemsOut()) {
+            this.markForSaving();
+        }
         return this.hasItemsToSend() ? TickRateModulation.SLOWER : TickRateModulation.URGENT;
     }
 

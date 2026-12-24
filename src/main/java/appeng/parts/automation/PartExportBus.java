@@ -226,9 +226,13 @@ public class PartExportBus extends PartSharedItemBus implements ICraftingRequest
     private boolean attemptCrafting(StackTransferContextImpl context, ICraftingGrid cg, int slotToExport, AEKey what) {
         final long amount = (long) context.getOperationsRemaining() * Math.max(1, what.getAmountPerOperation());
         try {
-            return this.craftingTracker.handleCrafting(slotToExport, amount, what,
+            final boolean ordered = this.craftingTracker.handleCrafting(slotToExport, amount, what,
                     () -> this.getExportStrategy().push(what, amount, Actionable.SIMULATE) >= amount,
                     this.getTile().getWorld(), this.getProxy().getGrid(), cg, this.mySrc);
+            if (ordered) {
+                this.getHost().markForSave();
+            }
+            return ordered;
         } catch (final GridAccessException e) {
             return false;
         }
@@ -298,6 +302,7 @@ public class PartExportBus extends PartSharedItemBus implements ICraftingRequest
     @Override
     public void jobStateChange(final ICraftingLink link) {
         this.craftingTracker.jobStateChange(link);
+        this.getHost().markForSave();
     }
 
     private boolean craftOnly() {

@@ -47,34 +47,47 @@ public final class PendingExtras {
         }
     }
 
-    /** Into the block on that side, through the export strategy of each key's type. */
-    public void push(final TileEntity self, final EnumFacing side) {
+    /**
+     * Into the block on that side, through the export strategy of each key's type.
+     *
+     * @return whether anything went in
+     */
+    public boolean push(final TileEntity self, final EnumFacing side) {
         if (this.isEmpty()) {
-            return;
+            return false;
         }
+        boolean moved = false;
         final List<StackExportStrategy> export = DualityInterface.getExportStrategies(self, side);
         final ListIterator<GenericStack> i = this.stacks.listIterator();
         while (i.hasNext()) {
             final GenericStack stack = i.next();
-            this.moved(i, stack, DualityInterface.pushThrough(export, stack, Actionable.MODULATE));
+            moved |= this.moved(i, stack, DualityInterface.pushThrough(export, stack, Actionable.MODULATE));
         }
+        return moved;
     }
 
-    /** Into a neighbouring network's storage. */
-    public void insert(final MEStorage inv, final IActionSource src) {
+    /**
+     * Into a neighbouring network's storage.
+     *
+     * @return whether anything went in
+     */
+    public boolean insert(final MEStorage inv, final IActionSource src) {
+        boolean moved = false;
         final ListIterator<GenericStack> i = this.stacks.listIterator();
         while (i.hasNext()) {
             final GenericStack stack = i.next();
-            this.moved(i, stack, inv.insert(stack.what(), stack.amount(), Actionable.MODULATE, src));
+            moved |= this.moved(i, stack, inv.insert(stack.what(), stack.amount(), Actionable.MODULATE, src));
         }
+        return moved;
     }
 
-    private void moved(final ListIterator<GenericStack> i, final GenericStack stack, final long amount) {
+    private boolean moved(final ListIterator<GenericStack> i, final GenericStack stack, final long amount) {
         if (amount >= stack.amount()) {
             i.remove();
         } else if (amount > 0) {
             i.set(new GenericStack(stack.what(), stack.amount() - amount));
         }
+        return amount > 0;
     }
 
     public void writeToNBT(final NBTTagCompound data, final String name) {

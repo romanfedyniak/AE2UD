@@ -64,6 +64,7 @@ import appeng.api.util.IConfigManager;
 import appeng.capabilities.Capabilities;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
+import appeng.hooks.TickHandler;
 import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
@@ -189,6 +190,10 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
     /** What a neighbour without access is shown: the interface's own slots. */
     private MEStorage restrictedView;
 
+    /** What the comparators around were told last; -1 before the first time. */
+    private int comparatorLevel = -1;
+    private boolean comparatorQueued;
+
     private YesNo redstoneState = YesNo.UNDECIDED;
 
     @Nullable
@@ -275,6 +280,8 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
             }
         } else {
             this.updatePlan(slot);
+            this.markForSaving();
+            this.queueComparatorUpdate();
         }
 
         final boolean now = this.hasWorkToDo();
@@ -290,6 +297,34 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
                 // :P
             }
         }
+    }
+
+    /**
+     * Has the chunk saved, and nothing else: the stock and the send queues change many times a tick, while
+     * {@link #saveChanges()} also has every block around look at this one again.
+     */
+    private void markForSaving() {
+        final TileEntity te = this.iHost.getTileEntity();
+        if (te != null && te.getWorld() != null && !te.getWorld().isRemote) {
+            te.getWorld().markChunkDirty(te.getPos(), te);
+        }
+    }
+
+    /** Only the block has a comparator output. It is read once at the end of the tick, however often the stock changed. */
+    private void queueComparatorUpdate() {
+        if (this.comparatorQueued || !(this.iHost instanceof TileEntity te) || te.getWorld() == null || te.getWorld().isRemote) {
+            return;
+        }
+        this.comparatorQueued = true;
+        TickHandler.INSTANCE.addCallable(null, world -> {
+            this.comparatorQueued = false;
+            final int level = this.getComparatorLevel();
+            if (level != this.comparatorLevel && !te.isInvalid()) {
+                this.comparatorLevel = level;
+                te.getWorld().updateComparatorOutputLevel(te.getPos(), te.getBlockType());
+            }
+            return null;
+        });
     }
 
     public void writeToNBT(final NBTTagCompound data) {
@@ -821,30 +856,38 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
 
         //Previous version might have items saved in this list
         //recover them
+        boolean delivered = false;
         if (this.hasItemsToSend()) {
-            this.pushItemsOut(this.iHost.getTargets());
+            delivered = this.pushItemsOut(this.iHost.getTargets());
         }
 
         if (hasItemsToSendFacing()) {
             for (EnumFacing enumFacing : waitingToSendFacing.keySet()) {
-                this.pushItemsOut(enumFacing);
+                delivered |= this.pushItemsOut(enumFacing);
             }
         }
 
         if (!this.pendingExtras.isEmpty()) {
             for (final EnumFacing side : EnumSet.copyOf(this.pendingExtras.keySet())) {
-                this.pushExtrasOut(side);
+                delivered |= this.pushExtrasOut(side);
             }
+        }
+
+        if (delivered) {
+            this.markForSaving();
         }
 
         final boolean couldDoWork = this.updateStorage();
         return this.hasWorkToDo() ? (couldDoWork ? TickRateModulation.URGENT : TickRateModulation.SLOWER) : TickRateModulation.SLEEP;
     }
 
-    private void pushItemsOut(final EnumSet<EnumFacing> possibleDirections) {
+    /** @return whether anything left the queue; the same for the other methods that empty one */
+    private boolean pushItemsOut(final EnumSet<EnumFacing> possibleDirections) {
         if (!this.hasItemsToSend()) {
-            return;
+            return false;
         }
+
+        boolean moved = false;
 
         final TileEntity tile = this.iHost.getTileEntity();
         final World w = tile.getWorld();
@@ -861,7 +904,9 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
 
                 final InventoryAdaptor ad = InventoryAdaptor.getAdaptor(te, s.getOpposite());
                 if (ad != null) {
+                    final int waiting = whatToSend.getCount();
                     final ItemStack result = ad.addItems(whatToSend);
+                    moved |= result.getCount() != waiting;
 
                     if (result.isEmpty()) {
                         whatToSend = ItemStack.EMPTY;
@@ -884,19 +929,20 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         if (this.waitingToSend.isEmpty()) {
             this.waitingToSend = null;
         }
+        return moved;
     }
 
-    private void pushItemsOut(final EnumFacing s) {
+    private boolean pushItemsOut(final EnumFacing s) {
         // The queue is null until something is actually queued, and is set back to null when it drains
         // (readFromNBT does the same). Every caller used to be one that had just queued something, so the
         // field could not be null here; a pattern whose ingredients are *all* non-items queues nothing and
         // still reaches this, because the fluids went straight out through the export strategy.
         if (this.waitingToSendFacing == null) {
-            return;
+            return false;
         }
 
         if (!this.waitingToSendFacing.containsKey(s) || (this.waitingToSendFacing.containsKey(s) && this.waitingToSendFacing.get(s).isEmpty())) {
-            return;
+            return false;
         }
 
         final TileEntity tile = this.iHost.getTileEntity();
@@ -904,9 +950,10 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
 
         final TileEntity te = loadedNeighbour(w, tile.getPos().offset(s));
         if (te == null) {
-            return;
+            return false;
         }
 
+        boolean moved = false;
         if (te instanceof IInterfaceHost || (te instanceof TileCableBus && ((TileCableBus) te).getPart(s.getOpposite()) instanceof PartInterface)) {
             try {
                 IInterfaceHost targetTE;
@@ -921,19 +968,19 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
                     if (mon != null && Platform.canAccess(targetTE.getInterfaceDuality().gridProxy, this.mySource)) {
                         MEStorage inv = mon.getInventory(this.mySource);
                         if (inv != null) {
-                            this.insertWaiting(s, inv);
+                            moved = this.insertWaiting(s, inv);
                         }
                     }
                 } else {
                     // The two networks were joined since: what waited for the other one is this network's own now,
                     // and while it waits no pattern is pushed.
-                    this.insertWaiting(s, this.networkStorage);
+                    moved = this.insertWaiting(s, this.networkStorage);
                 }
             } catch (GridAccessException e) {
                 // A target whose node is not ready yet (its chunk just loaded) takes the items on a later tick.
-                return;
+                return false;
             }
-            return;
+            return moved;
         }
 
         final InventoryAdaptor ad = InventoryAdaptor.getAdaptor(te, s.getOpposite());
@@ -942,7 +989,9 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         while (i.hasNext()) {
             ItemStack whatToSend = i.next();
             if (ad != null) {
+                final int waiting = whatToSend.getCount();
                 final ItemStack result = ad.addItems(whatToSend);
+                moved |= result.getCount() != waiting;
                 if (!result.isEmpty()) {
                     whatToSend.setCount(result.getCount());
                     whatToSend.setTagCompound(result.getTagCompound());
@@ -955,14 +1004,17 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         if (this.waitingToSendFacing.get(s).isEmpty()) {
             this.waitingToSendFacing.remove(s);
         }
+        return moved;
     }
 
-    private void insertWaiting(final EnumFacing s, final MEStorage inv) {
+    private boolean insertWaiting(final EnumFacing s, final MEStorage inv) {
+        boolean moved = false;
         final Iterator<ItemStack> i = this.waitingToSendFacing.get(s).iterator();
         while (i.hasNext()) {
             ItemStack whatToSend = i.next();
             final AEItemKey what = AEItemKey.of(whatToSend);
             final long inserted = inv.insert(what, whatToSend.getCount(), Actionable.MODULATE, this.mySource);
+            moved |= inserted > 0;
             if (inserted >= whatToSend.getCount()) {
                 i.remove();
             } else {
@@ -972,6 +1024,7 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         if (this.waitingToSendFacing.get(s).isEmpty()) {
             this.waitingToSendFacing.remove(s);
         }
+        return moved;
     }
 
     private boolean updateStorage() {
@@ -1053,9 +1106,13 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
     private boolean handleCrafting(final int x, final GenericStack itemStack) {
         try {
             if (this.isInstalled(CardTraits.CRAFTING) && itemStack != null) {
-                return this.craftingTracker.handleCrafting(x, itemStack.amount(), itemStack.what(),
+                final boolean ordered = this.craftingTracker.handleCrafting(x, itemStack.amount(), itemStack.what(),
                         () -> this.storage.insert(x, itemStack.what(), itemStack.amount(), Actionable.SIMULATE) == itemStack.amount(),
                         this.iHost.getTileEntity().getWorld(), this.gridProxy.getGrid(), this.gridProxy.getCrafting(), this.mySource);
+                if (ordered) {
+                    this.markForSaving();
+                }
+                return ordered;
             }
         } catch (final GridAccessException e) {
             // :P
@@ -1422,6 +1479,7 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
                             this.queueExtras(s, leftovers);
                             onPushPatternSuccess(patternDetails);
                             pushItemsOut(s);
+                            this.saveWhatWaits();
 
                             return true;
                         }
@@ -1506,12 +1564,20 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
                     this.lastRan.put(s, patternDetails);
                     onPushPatternSuccess(patternDetails);
                     pushItemsOut(s);
+                    this.saveWhatWaits();
                     return true;
                 }
             }
             visitedFaces.remove(s);
         }
         return false;
+    }
+
+    /** A push that went in whole leaves nothing to save, and most do. */
+    private void saveWhatWaits() {
+        if (this.hasItemsToSendFacing() || !this.pendingExtras.isEmpty()) {
+            this.markForSaving();
+        }
     }
 
     @Nullable
@@ -1919,18 +1985,19 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
     }
 
     /** The waiting non-item ingredients of one face, into the machine there or the network it pushed them to. */
-    private void pushExtrasOut(final EnumFacing s) {
+    private boolean pushExtrasOut(final EnumFacing s) {
         final PendingExtras extras = this.pendingExtras.get(s);
         if (extras == null) {
-            return;
+            return false;
         }
 
         final TileEntity tile = this.iHost.getTileEntity();
         final TileEntity te = loadedNeighbour(tile.getWorld(), tile.getPos().offset(s));
         if (te == null) {
-            return;
+            return false;
         }
 
+        boolean moved = false;
         final var mon = te.getCapability(Capabilities.STORAGE_MONITORABLE_ACCESSOR, s.getOpposite());
         final IGridProxyable proxyable = mon == null ? null : networkNodeOf(te, s.getOpposite());
         if (proxyable != null) {
@@ -1938,19 +2005,20 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
                 if (proxyable.getProxy().getGrid() != this.gridProxy.getGrid() && Platform.canAccess(proxyable.getProxy(), this.mySource)) {
                     final MEStorage inv = mon.getInventory(this.mySource);
                     if (inv != null) {
-                        extras.insert(inv, this.mySource);
+                        moved = extras.insert(inv, this.mySource);
                     }
                 }
             } catch (final GridAccessException e) {
-                return;
+                return false;
             }
         } else {
-            extras.push(tile, s);
+            moved = extras.push(tile, s);
         }
 
         if (extras.isEmpty()) {
             this.pendingExtras.remove(s);
         }
+        return moved;
     }
 
     /**
@@ -2079,6 +2147,7 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
 
     public void jobStateChange(final ICraftingLink link) {
         this.craftingTracker.jobStateChange(link);
+        this.markForSaving();
     }
 
     /**
