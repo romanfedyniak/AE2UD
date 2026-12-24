@@ -68,7 +68,10 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
     private final List<MEStorage> secondPassInventories = new ArrayList<>();
 
     private static final int MAX_LAST_TAKERS = 8192;
-    /** The mount each key went into last. Forgotten whenever a mount comes or goes. */
+    /**
+     * The mount each key went into last. Forgotten whenever a mount comes or goes, and for a key when it is taken
+     * out of another mount of the same priority: that one has room again, and may stand before this one.
+     */
     private final Map<AEKey, LastTaker> lastTaker = new HashMap<>();
 
     // Queued mount/unmount operations that occurred while an insert/extract was ongoing.
@@ -167,11 +170,16 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
         return inserted;
     }
 
-    /** Inserts as {@link #insertInto} and remembers the mount, with its priority's list, if it took the key. */
+    /**
+     * Inserts as {@link #insertInto} and remembers the mount, with its priority's list, if it took the key. Not one
+     * that destroys what it is given: it never refuses, so asked first it would go on taking the key for good while
+     * the mounts before it have room.
+     */
     private long taken(final MEStorage inv, final List<MEStorage> level, final AEKey what, final long amount,
             final Actionable type, final IActionSource src) {
         final long inserted = this.insertInto(inv, what, amount, type, src);
-        if (inserted > 0 && !this.anyStickyMounts) {
+        if (inserted > 0 && !this.anyStickyMounts && !voidsOverflow(inv)
+                && inv.extract(what, 1, Actionable.SIMULATE, src) > 0) {
             if (this.lastTaker.size() >= MAX_LAST_TAKERS) {
                 this.lastTaker.clear();
             }
@@ -180,12 +188,18 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
         return inserted;
     }
 
-    private long extractFrom(final MEStorage inv, final AEKey what, final long amount, final Actionable mode,
-            final IActionSource src) {
+    private long extractFrom(final MEStorage inv, final List<MEStorage> level, final AEKey what, final long amount,
+            final Actionable mode, final IActionSource src) {
         final long extracted = inv.extract(what, amount, mode, src);
 
-        if (extracted > 0 && mode == Actionable.MODULATE && !reportsForItself(inv)) {
-            this.post(what, -extracted);
+        if (extracted > 0 && mode == Actionable.MODULATE) {
+            final LastTaker hint = this.lastTaker.get(what);
+            if (hint != null && hint.level() == level && hint.storage() != inv) {
+                this.lastTaker.remove(what);
+            }
+            if (!reportsForItself(inv)) {
+                this.post(what, -extracted);
+            }
         }
 
         return extracted;
@@ -312,7 +326,8 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
 
                     MEStorage asked = null;
                     if (hint != null && hint.level() == invList) {
-                        if (!this.isQueuedForRemoval(hint.storage()) && hint.storage().isPreferredStorageFor(what, src)) {
+                        if (!this.isQueuedForRemoval(hint.storage()) && !voidsOverflow(hint.storage())
+                                && hint.storage().isPreferredStorageFor(what, src)) {
                             asked = hint.storage();
                             final long taken = this.insertInto(asked, what, remaining, type, src);
                             remaining -= taken;
@@ -386,7 +401,7 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
                         continue;
                     }
 
-                    extracted += this.extractFrom(inv, what, amount - extracted, mode, source);
+                    extracted += this.extractFrom(inv, invList, what, amount - extracted, mode, source);
                 }
             }
 
@@ -403,7 +418,7 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
                             continue;
                         }
 
-                        extracted += this.extractFrom(inv, what, amount - extracted, mode, source);
+                        extracted += this.extractFrom(inv, invList, what, amount - extracted, mode, source);
                     }
                 }
             }
@@ -444,6 +459,10 @@ public class NetworkStorage implements MEStorage, IStorageChangeSource {
     /** Whether that mount says when it changes, or has to be watched by whoever moves things into it. */
     private static boolean reportsForItself(final MEStorage inv) {
         return inv instanceof IStorageChangeSource source && source.reportsChanges();
+    }
+
+    private static boolean voidsOverflow(final MEStorage inv) {
+        return inv instanceof MEInventoryHandler handler && handler.voidsOverflow();
     }
 
     private static boolean isSticky(final MEStorage inv) {

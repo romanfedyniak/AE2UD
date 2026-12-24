@@ -103,6 +103,11 @@ public class MEInventoryHandler extends DelegatingMEInventory {
         this.voidOverflow = voidOverflow;
     }
 
+    /** Whether it says it took everything and destroys what does not fit, by its own card or that of the cell in it. */
+    boolean voidsOverflow() {
+        return this.voidOverflow || this.getDelegate() instanceof BasicCellInventory cell && cell.isVoidOverflow();
+    }
+
     /**
      * @return true if this mount has the Sticky Card installed (or otherwise opted into sticky semantics). See
      *         {@link NetworkStorage#insert} for what this actually changes.
