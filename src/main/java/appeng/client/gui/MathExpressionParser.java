@@ -48,7 +48,7 @@ public class MathExpressionParser {
                 }
             }
         }
-        if (arr[0] == '~' || arr[1] == '(') {
+        if (arr[0] == '~') {
             arr[0] = '-';
             return "0" + new String(arr);
         } else {
@@ -77,7 +77,11 @@ public class MathExpressionParser {
                 resultStack.push(String.valueOf(tempResult));
             }
         }
-        return Double.parseDouble(resultStack.pop());
+        final double result = Double.parseDouble(resultStack.pop());
+        if (!resultStack.isEmpty()) {
+            throw new IllegalArgumentException("no operator between two values: " + expression);
+        }
+        return result;
     }
 
     private void prepare(String expression) {

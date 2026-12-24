@@ -491,6 +491,8 @@ public class ToolWirelessTerminal extends AEBasePoweredItem implements IWireless
 
         if (stored < stack.getCount()) {
             stack.shrink((int) stored);
+            // Only a set stack is sent to clients.
+            entity.setItem(stack);
             return false;
         }
 

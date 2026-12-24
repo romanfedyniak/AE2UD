@@ -50,9 +50,11 @@ public final class PatternMultiplierPanel {
         if (tool.isEmpty()) {
             return null;
         }
+        int toolSlot = -1;
         for (int i = 0; i < inventory.getSizeInventory(); i++) {
             if (inventory.getStackInSlot(i) == tool) {
                 lockSlot.accept(i);
+                toolSlot = i;
             }
         }
         final PatternMultiplierHost host = new PatternMultiplierHost(tool, null);
@@ -63,7 +65,7 @@ public final class PatternMultiplierPanel {
                 // A pixel below the inset, where the texture's wells are.
                 final int y = top + SLOTS_INSET + 1 + column * 18;
                 final Slot slot = new PanelSlot(host, row * PatternMultiplierHost.COLUMNS + column, x, y, row,
-                        inventory).setPlayerSide();
+                        inventory, toolSlot).setPlayerSide();
                 addSlot.accept(slot);
             }
         }
@@ -74,12 +76,33 @@ public final class PatternMultiplierPanel {
      * A slot of the panel. Screens that place their slots by the window's height leave these where they are.
      */
     public static final class PanelSlot extends OptionalSlotRestrictedInput {
+        private final InventoryPlayer inventory;
+        private final ItemStack tool;
+        /** The tool's slot in the player's inventory, or -1 for one worn as a bauble. */
+        private final int toolSlot;
         private boolean hidden;
 
         private PanelSlot(final PatternMultiplierHost host, final int index, final int x, final int y,
-                final int row, final InventoryPlayer inventory) {
+                final int row, final InventoryPlayer inventory, final int toolSlot) {
             super(SlotRestrictedInput.PlacableItemType.ENCODED_PATTERN, host.getPatterns(),
                     group -> group < host.getRows(), index, x, y, row, inventory);
+            this.inventory = inventory;
+            this.tool = host.getItemStack();
+            this.toolSlot = toolSlot;
+        }
+
+        /**
+         * The panel goes dead once the tool leaves its slot: its patterns went with it. Taken out by a split, the
+         * tool leaves this same object behind, empty. The client's stacks are replaced with every update, so only
+         * the server can tell.
+         */
+        private boolean isToolInPlace() {
+            if (this.inventory.player.world.isRemote) {
+                return true;
+            }
+            return !this.tool.isEmpty() && (this.toolSlot >= 0
+                    ? this.inventory.getStackInSlot(this.toolSlot) == this.tool
+                    : PatternMultipliers.inBaubles(this.inventory.player, this.tool));
         }
 
         /**
@@ -91,7 +114,7 @@ public final class PatternMultiplierPanel {
 
         @Override
         public boolean isSlotEnabled() {
-            return !this.hidden && super.isSlotEnabled();
+            return !this.hidden && super.isSlotEnabled() && this.isToolInPlace();
         }
     }
 }

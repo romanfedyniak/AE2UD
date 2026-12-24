@@ -19,6 +19,7 @@
 package appeng.core.sync.network;
 
 
+import appeng.container.AEBaseContainer;
 import appeng.core.AELog;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.AppEngPacketHandlerBase;
@@ -29,6 +30,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.INetHandler;
 import net.minecraft.network.PacketThreadUtil;
 import net.minecraftforge.fml.common.network.internal.FMLProxyPacket;
+import net.minecraftforge.fml.relauncher.Side;
 
 import java.lang.reflect.InvocationTargetException;
 
@@ -41,12 +43,17 @@ public final class AppEngServerPacketHandler extends AppEngPacketHandlerBase imp
 
         try {
             final int packetType = stream.readInt();
-            final AppEngPacket pack = PacketTypes.getPacket(packetType).parsePacket(stream);
+            final AppEngPacket pack = PacketTypes.getPacket(packetType).parsePacket(stream, Side.SERVER);
 
             final PacketCallState callState = new PacketCallState() {
 
                 @Override
                 public void call(final AppEngPacket appEngPacket) {
+                    // Many packets act on the open screen, and what it is of may have gone earlier in this tick.
+                    if (player.openContainer instanceof AEBaseContainer
+                            && !((AEBaseContainer) player.openContainer).verifyHost()) {
+                        player.closeScreen();
+                    }
                     appEngPacket.serverPacketData(manager, appEngPacket, player);
                 }
             };

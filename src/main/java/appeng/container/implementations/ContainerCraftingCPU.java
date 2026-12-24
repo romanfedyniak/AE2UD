@@ -336,7 +336,7 @@ public class ContainerCraftingCPU extends AEBaseContainer implements ICraftingCP
         return this.network;
     }
 
-    private void setNetwork(final IGrid network) {
+    void setNetwork(final IGrid network) {
         this.network = network;
     }
 

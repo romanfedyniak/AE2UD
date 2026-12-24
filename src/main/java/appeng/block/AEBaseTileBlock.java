@@ -167,8 +167,8 @@ public abstract class AEBaseTileBlock extends AEBaseBlock implements ITileEntity
     @Override
     public void breakBlock(final World w, final BlockPos pos, final IBlockState state) {
         final AEBaseTile te = this.getTileEntity(w, pos);
+        final List<ItemStack> drops = new ArrayList<>();
         if (te != null) {
-            final ArrayList<ItemStack> drops = new ArrayList<>();
             if (te.dropItems()) {
                 te.getDrops(w, pos, drops);
             } else {
@@ -177,7 +177,11 @@ public abstract class AEBaseTileBlock extends AEBaseBlock implements ITileEntity
 
             final WrenchDismantlingContext context = WRENCH_DISMANTLING_CONTEXT.get();
             if (context != null && context.matches(w, pos)) {
-                Platform.givePlayerDrops(context.player, drops);
+                final List<ItemStack> given = new ArrayList<>(drops.size());
+                for (final ItemStack stack : drops) {
+                    given.add(stack.copy());
+                }
+                Platform.givePlayerDrops(context.player, given);
             } else {
                 Platform.spawnDrops(w, pos, drops);
             }
@@ -185,6 +189,13 @@ public abstract class AEBaseTileBlock extends AEBaseBlock implements ITileEntity
 
         // super will remove the TE, as it is not an instance of BlockContainer
         super.breakBlock(w, pos, state);
+
+        // What went out were copies. The tile's own stacks are emptied, or whoever still holds the tile in this
+        // tick (an open window, a cached item handler) could take them again. Only now, so that the tile leaves
+        // its network as it was.
+        for (final ItemStack stack : drops) {
+            stack.setCount(0);
+        }
     }
 
     @Override

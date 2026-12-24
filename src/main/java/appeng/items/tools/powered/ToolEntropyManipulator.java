@@ -42,6 +42,7 @@ import net.minecraft.util.*;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.FakePlayer;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -316,6 +317,11 @@ public class ToolEntropyManipulator extends AEBasePoweredItem implements IBlockT
                     }
 
                     if (w.isAirBlock(offsetPos)) {
+                        // The fire goes one block past the one asked about. A player's own click is placed, and
+                        // asked about, by Forge.
+                        if (p instanceof FakePlayer && !Platform.mayPlace(w, offsetPos, side, p)) {
+                            return EnumActionResult.FAIL;
+                        }
                         this.extractAEPower(item, 1600, Actionable.MODULATE);
                         w.playSound(p, offsetPos.getX() + 0.5D, offsetPos.getY() + 0.5D, offsetPos.getZ() + 0.5D, SoundEvents.ITEM_FLINTANDSTEEL_USE,
                                 SoundCategory.PLAYERS, 1.0F, itemRand.nextFloat() * 0.4F + 0.8F);

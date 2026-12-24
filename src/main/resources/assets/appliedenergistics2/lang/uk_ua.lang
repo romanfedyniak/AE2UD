@@ -210,6 +210,10 @@ gui.appliedenergistics2.MaxMultiblockSize=Максимальний розмір:
 gui.appliedenergistics2.MultiblockSingleChunk=Має вміщатися в один чанк
 gui.appliedenergistics2.StorageBus=МЕ Шина зберігання
 gui.appliedenergistics2.OreDictStorageBus=МЕ Шина зберігання за словником руд
+gui.appliedenergistics2.OreDictHintAndOr=& = І    | = АБО
+gui.appliedenergistics2.OreDictHintXorNot=^ = лише одне з двох    ! = НЕ
+gui.appliedenergistics2.OreDictHintGroupWildcard=() - порядок дій    * - будь-що
+gui.appliedenergistics2.OreDictHintExample=Напр.: *Redstone*&!dustRedstone
 gui.appliedenergistics2.EnergyDrain=Пасивні витрати
 gui.appliedenergistics2.Installed=Встановлено
 gui.appliedenergistics2.NetworkTool=Мережевий інструмент
@@ -278,7 +282,7 @@ gui.appliedenergistics2.MonitorRateOut=▼%s%s
 gui.appliedenergistics2.MonitorLock=Заблокувати
 gui.appliedenergistics2.MonitorLockHint=Те, за чим стежить монітор, не можна змінити, поки його заблоковано. Монітор перетворення переміщує предмети лише у заблокованому стані.
 gui.appliedenergistics2.MonitorThroughput=Пропускна здатність
-gui.appliedenergistics2.MonitorThroughputHint=Скільки відстежуваного ресурсу переміщується та за який період усереднюється значення: п'ять секунд для /т і /с, хвилина для /хв і /год.
+gui.appliedenergistics2.MonitorThroughputHint=Скільки відстежуваного ресурсу переміщується та за який період усереднюється значення: п'ять секунд для /т і /с, хвилина для /х і /г.
 gui.appliedenergistics2.MonitorShowing=Відображення
 gui.appliedenergistics2.MonitorShowingHint=Баланс - це чистий прибуток або збиток мережі. Вхід і вихід - це обсяг ресурсів, що пройшли у відповідному напрямку.
 gui.appliedenergistics2.Of=з

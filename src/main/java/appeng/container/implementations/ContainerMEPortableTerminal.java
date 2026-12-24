@@ -36,7 +36,6 @@ import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.util.Platform;
 import appeng.util.inv.IAEAppEngInventory;
 import appeng.util.inv.InvOperation;
-import baubles.api.BaublesApi;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.ClickType;
@@ -53,7 +52,6 @@ public class ContainerMEPortableTerminal extends ContainerMEMonitorable implemen
         IWirelessTerminalContainer {
 
     protected final WirelessTerminalGuiObject wirelessTerminalGUIObject;
-    private final int slot;
     private double powerMultiplier = 0.5;
     private int ticks = 0;
 
@@ -67,9 +65,7 @@ public class ContainerMEPortableTerminal extends ContainerMEMonitorable implemen
             if (!((IInventorySlotAware) guiObject).isBaubleSlot()) {
                 this.lockPlayerInventorySlot(slotIndex);
             }
-            this.slot = slotIndex;
         } else {
-            this.slot = -1;
             this.lockPlayerInventorySlot(ip.currentItem);
         }
 
@@ -88,9 +84,7 @@ public class ContainerMEPortableTerminal extends ContainerMEMonitorable implemen
             if (!((IInventorySlotAware) guiObject).isBaubleSlot()) {
                 this.lockPlayerInventorySlot(slotIndex);
             }
-            this.slot = slotIndex;
         } else {
-            this.slot = -1;
             this.lockPlayerInventorySlot(ip.currentItem);
         }
         this.wirelessTerminalGUIObject = (WirelessTerminalGuiObject) guiObject;
@@ -102,27 +96,7 @@ public class ContainerMEPortableTerminal extends ContainerMEMonitorable implemen
     @Override
     public void detectAndSendChanges() {
         if (Platform.isServer()) {
-
-            final ItemStack currentItem;
-            if (wirelessTerminalGUIObject.isBaubleSlot()) {
-                currentItem = BaublesApi.getBaublesHandler(this.getPlayerInv().player).getStackInSlot(this.slot);
-            } else {
-                currentItem = this.slot < 0 ? this.getPlayerInv().getCurrentItem() : this.getPlayerInv().getStackInSlot(this.slot);
-            }
-
-            if (currentItem.isEmpty()) {
-                this.setValidContainer(false);
-            } else if (!this.wirelessTerminalGUIObject.getItemStack().isEmpty() && currentItem != this.wirelessTerminalGUIObject.getItemStack()) {
-                if (mayRestoreHeld(this.getPlayerInv(), this.wirelessTerminalGUIObject.getItemStack(), currentItem)) {
-                    if (wirelessTerminalGUIObject.isBaubleSlot()) {
-                        BaublesApi.getBaublesHandler(this.getPlayerInv().player).setStackInSlot(this.slot, this.wirelessTerminalGUIObject.getItemStack());
-                    } else {
-                        this.getPlayerInv().setInventorySlotContents(this.slot, this.wirelessTerminalGUIObject.getItemStack());
-                    }
-                } else {
-                    this.setValidContainer(false);
-                }
-            }
+            this.verifyHost();
 
             // drain 1 ae t
             this.ticks++;

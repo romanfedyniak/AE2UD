@@ -162,10 +162,10 @@ public class GuiOreDictStorageBus extends GuiUpgradeable {
     public void drawFG(int offsetX, int offsetY, int mouseX, int mouseY) {
         this.fontRenderer.drawString(this.getGuiDisplayName(GuiText.OreDictStorageBus.getLocal()), 8, 6, 4210752);
         this.fontRenderer.drawString(this.searchFieldInputs.getText().length() + " / " + this.searchFieldInputs.getMaxStringLength(), 120, 36, 4210752);
-        this.fontRenderer.drawString("& = AND    " + "| = OR", 8, 36, 4210752);
-        this.fontRenderer.drawString("^ = XOR    " + "! = NOT", 8, 48, 4210752);
-        this.fontRenderer.drawString("() for priority    " + "* for wildcard", 8, 60, 4210752);
-        this.fontRenderer.drawString("Ex.: *Redstone*&!dustRedstone", 8, 72, 4210752);
+        this.fontRenderer.drawString(GuiText.OreDictHintAndOr.getLocal(), 8, 36, 4210752);
+        this.fontRenderer.drawString(GuiText.OreDictHintXorNot.getLocal(), 8, 48, 4210752);
+        this.fontRenderer.drawString(GuiText.OreDictHintGroupWildcard.getLocal(), 8, 60, 4210752);
+        this.fontRenderer.drawString(GuiText.OreDictHintExample.getLocal(), 8, 72, 4210752);
 
         if (this.storageFilter != null) {
             this.storageFilter.set(container.getStorageFilter());

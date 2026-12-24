@@ -49,6 +49,7 @@ public class ContainerQuartzKnife extends AEBaseContainer {
         super(ip, null, null);
         this.toolInv = te;
         this.toolSlot = ip.currentItem;
+        this.watchHostItem(te.getItemStack(), this.toolSlot, false);
 
         this.addSlotToContainer(new SlotRestrictedInput(SlotRestrictedInput.PlacableItemType.METAL_INGOTS, this.inSlot, 0, 94, 44, ip));
         this.addSlotToContainer(new QuartzKniveSlot(this.inSlot, 0, 134, 44, -1));
@@ -62,22 +63,10 @@ public class ContainerQuartzKnife extends AEBaseContainer {
         this.myName = typedName(value);
     }
 
+    /** The knife lives in the slot it was opened from; see {@link ContainerNetworkTool}. */
     @Override
-    public void detectAndSendChanges() {
-        // The knife lives in the slot it was opened from; see ContainerNetworkTool.
-        final ItemStack currentItem = this.getPlayerInv().getStackInSlot(this.toolSlot);
-
-        if (this.getPlayerInv().currentItem != this.toolSlot) {
-            this.setValidContainer(false);
-        } else if (currentItem != this.toolInv.getItemStack()) {
-            if (!currentItem.isEmpty() && mayRestoreHeld(this.getPlayerInv(), this.toolInv.getItemStack(), currentItem)) {
-                this.getPlayerInv().setInventorySlotContents(this.toolSlot, this.toolInv.getItemStack());
-            } else {
-                this.setValidContainer(false);
-            }
-        }
-
-        super.detectAndSendChanges();
+    protected boolean isHostPresent() {
+        return this.getPlayerInv().currentItem == this.toolSlot && super.isHostPresent();
     }
 
     @Override

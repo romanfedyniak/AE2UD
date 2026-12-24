@@ -38,7 +38,13 @@ public class FluidKeyRenderHandler implements AEKeyRenderHandler {
 
     @Override
     public int getTint(final AEKey what) {
-        // Still textures are greyscale and carry their colour here, as they do for a fluid in any other slot.
-        return what instanceof AEFluidKey fluidKey ? fluidKey.getFluid().getColor() : AEKeyRendering.NO_TINT;
+        if (!(what instanceof AEFluidKey fluidKey)) {
+            return AEKeyRendering.NO_TINT;
+        }
+
+        // Still textures are greyscale and carry their colour here, as they do for a fluid in any other slot. Asked
+        // of the stack: a potion's colour is in its tag.
+        final FluidStack stack = fluidKey.toStack(Fluid.BUCKET_VOLUME);
+        return stack.getFluid().getColor(stack);
     }
 }

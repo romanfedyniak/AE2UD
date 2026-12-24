@@ -147,6 +147,11 @@ public class CableBusBakedModel implements IBakedModel {
     }
 
     private List<BakedQuad> rotated(final List<BakedQuad> quads, final EnumFacing facing) {
+        if (facing == EnumFacing.NORTH) {
+            // Nothing to turn, and a cached value that is its own key would never be let go of.
+            return quads;
+        }
+
         AtomicReferenceArray<List<BakedQuad>> bySide = this.rotatedPartQuads.getIfPresent(quads);
         if (bySide == null) {
             bySide = new AtomicReferenceArray<>(EnumFacing.values().length);

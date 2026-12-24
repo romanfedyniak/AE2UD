@@ -30,6 +30,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
@@ -55,14 +56,13 @@ public final class DispenserMatterCannon extends BehaviorDefaultDispenseItem {
                 final EntityPlayer p = Platform.getPlayer((WorldServer) w);
                 Platform.configurePlayer(p, dir, dispenser.getBlockTileEntity());
 
-                p.posX += dir.xOffset;
-                p.posY += dir.yOffset;
-                p.posZ += dir.zOffset;
+                // Up or down, a shot from the eyes would start above the dispenser and go down through it.
+                final Vec3d front = new Vec3d(dir.xOffset, dir.yOffset == 0 ? 0 : dir.yOffset - p.getEyeHeight(), dir.zOffset);
 
                 p.setHeldItem(EnumHand.MAIN_HAND, dispensedItem);
                 try {
                     // It fires in place; what the hand holds afterwards need not be this cannon.
-                    tm.onItemRightClick(w, p, EnumHand.MAIN_HAND);
+                    tm.shoot(w, p, EnumHand.MAIN_HAND, front);
                 } finally {
                     p.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
                 }

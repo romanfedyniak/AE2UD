@@ -234,21 +234,14 @@ public abstract class ContainerUpgradeable extends AEBaseContainer implements IO
     }
 
     protected void checkToolbox() {
-        if (this.hasToolbox()) {
-            final ItemStack currentItem = this.getPlayerInv().getStackInSlot(this.tbSlot);
+        this.verifyHost();
+    }
 
-            if (currentItem != this.tbInventory.getItemStack()) {
-                if (!currentItem.isEmpty()) {
-                    if (mayRestoreHeld(this.getPlayerInv(), this.tbInventory.getItemStack(), currentItem)) {
-                        this.getPlayerInv().setInventorySlotContents(this.tbSlot, this.tbInventory.getItemStack());
-                    } else {
-                        this.setValidContainer(false);
-                    }
-                } else {
-                    this.setValidContainer(false);
-                }
-            }
-        }
+    /** The network tool whose cards stand beside the machine's counts as well. */
+    @Override
+    protected boolean isHostPresent() {
+        return super.isHostPresent()
+                && (this.tbInventory == null || this.isInSlot(this.tbInventory.getItemStack(), this.tbSlot, false));
     }
 
     /**

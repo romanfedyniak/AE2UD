@@ -173,23 +173,20 @@ public class ContainerPatternMultiplier extends AEBaseContainer {
         this.detectAndSendChanges();
     }
 
+    /** The interface, where there is one, and the tool. */
     @Override
-    public void detectAndSendChanges() {
-        if (!this.isStillCarried()) {
-            this.setValidContainer(false);
-        } else if (this.target != null) {
-            final TileEntity tile = this.target.getTileEntity();
-            if (tile == null || tile.isInvalid() || tile.getWorld().getTileEntity(tile.getPos()) != tile) {
-                this.setValidContainer(false);
-            }
-        }
-        super.detectAndSendChanges();
+    protected boolean isHostPresent() {
+        return super.isHostPresent() && this.isStillCarried();
     }
 
     /**
      * The tool must still be where it was opened from: the hand, another slot or a bauble slot.
      */
     private boolean isStillCarried() {
+        // Taken out by a split, the tool leaves this same object behind in the slot, empty.
+        if (this.host.getItemStack().isEmpty()) {
+            return false;
+        }
         final InventoryPlayer inventory = this.getPlayerInv();
         for (int i = 0; i < inventory.getSizeInventory(); i++) {
             if (inventory.getStackInSlot(i) == this.host.getItemStack()) {

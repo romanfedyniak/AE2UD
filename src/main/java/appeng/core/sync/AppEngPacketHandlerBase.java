@@ -21,11 +21,15 @@ package appeng.core.sync;
 
 import appeng.core.sync.packets.*;
 import io.netty.buffer.ByteBuf;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.relauncher.Side;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 
 public class AppEngPacketHandlerBase {
@@ -127,6 +131,17 @@ public class AppEngPacketHandlerBase {
 
         ;
 
+        /**
+         * What only the server ever sends. A client that names one of these is refused before the constructor
+         * reads anything: they trust the server about how much there is to unpack.
+         */
+        private static final Set<PacketTypes> CLIENT_BOUND = EnumSet.of(PACKET_COMPASS_RESPONSE,
+                PACKET_ME_INVENTORY_UPDATE, PACKET_LIGHTNING, PACKET_MATTER_CANNON, PACKET_MOCK_EXPLOSION,
+                PACKET_TRANSITION_EFFECT, PACKET_ASSEMBLER_ANIMATION, PACKET_COMPRESSED_NBT, PACKET_PAINTED_ENTITY,
+                PACKET_INFORM_PLAYER, PACKET_CRAFTING_CPUS_UPDATE, PACKET_CRAFTING_TOAST,
+                PACKET_CABLE_BUS_LANDING_PARTICLE, PACKET_CRAFTING_PLAN_TREE, PACKET_HIGHLIGHT_BLOCKS,
+                PACKET_CLEAR_COMPASS_CACHE, PACKET_NETWORK_VISUALISER, PACKET_CELL_VIEW_CONTENTS,
+                PACKET_CHANNEL_TIERS, PACKET_MULTIBLOCK_LIMITS);
 
         private final Class<? extends AppEngPacket> packetClass;
         private final Constructor<? extends AppEngPacket> packetConstructor;
@@ -158,6 +173,14 @@ public class AppEngPacketHandlerBase {
         }
 
         public AppEngPacket parsePacket(final ByteBuf in) throws InstantiationException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
+            return this.parsePacket(in, FMLCommonHandler.instance().getEffectiveSide());
+        }
+
+        /** @param receiver the side the packet has arrived at. */
+        public AppEngPacket parsePacket(final ByteBuf in, final Side receiver) throws InstantiationException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
+            if (receiver.isServer() && CLIENT_BOUND.contains(this)) {
+                throw new IllegalArgumentException(this + " only goes from the server to a client");
+            }
             return this.packetConstructor.newInstance(in);
         }
     }
