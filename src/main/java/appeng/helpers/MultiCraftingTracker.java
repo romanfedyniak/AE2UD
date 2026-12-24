@@ -53,6 +53,8 @@ public class MultiCraftingTracker {
 
     private Future<ICraftingJob>[] jobs = null;
     private ICraftingLink[] links = null;
+    /** Which of {@link #jobs} are finished plans that only wait for a CPU to be free. */
+    private boolean[] waiting = null;
     /**
      * Per slot, the world time before which no new calculation is started, and how many orders in a row came to
      * nothing. A slot asking for something it cannot get used to recalculate the whole plan every time it was
@@ -131,6 +133,14 @@ public class MultiCraftingTracker {
 
             final ICraftingJob job = craftingJob.get();
 
+            if (job != null && !this.isStillWanted(x, job.getOutput(), what, itemToCraft)) {
+                this.setJob(x, null);
+                return false;
+            }
+            if (this.isWaiting(x) && w.getTotalWorldTime() < this.retryAt[x]) {
+                return false;
+            }
+
             if (job != null && destinationAccepts.getAsBoolean()) {
                 final ICraftingSubmitResult submitted = cg.submitJob(job, this.owner, null, false, mySrc,
                         this.priority.getCraftPriority());
@@ -146,9 +156,11 @@ public class MultiCraftingTracker {
 
                 // A plan that only lacked a free CPU is still good: it is offered again rather than worked out
                 // again. Taking its ingredients checks that they are still there.
-                if (!waitsForCpu(submitted.errorCode()) || job.isSimulation()) {
-                    this.setJob(x, null);
+                if (waitsForCpu(submitted.errorCode()) && !job.isSimulation()) {
+                    this.keepWaiting(x, w);
+                    return false;
                 }
+                this.setJob(x, null);
                 this.backOff(x, w, true);
             } else if (job == null) {
                 this.setJob(x, null);
@@ -170,6 +182,42 @@ public class MultiCraftingTracker {
                 || code == CraftingSubmitErrorCode.CPU_BUSY || code == CraftingSubmitErrorCode.CPU_OFFLINE;
     }
 
+    /**
+     * The machine may have been set to something else since the plan was asked for. A plan just finished may come out
+     * larger than what is lacking by now, as an export bus asks for what is left of its operations; one that waited
+     * for a CPU is weighed again.
+     */
+    private boolean isStillWanted(final int slot, final GenericStack planned, final AEKey what, final long amount) {
+        return planned != null && planned.what().equals(what) && (!this.isWaiting(slot) || planned.amount() <= amount);
+    }
+
+    private boolean isWaiting(final int slot) {
+        return this.waiting != null && this.waiting[slot];
+    }
+
+    private void keepWaiting(final int slot, final World w) {
+        if (this.waiting == null) {
+            this.waiting = new boolean[this.size];
+        }
+        this.waiting[slot] = true;
+        this.makeRetries();
+        this.retryAt[slot] = w.getTotalWorldTime() + FIRST_BACKOFF;
+    }
+
+    /** What the plan was for has come another way, or is not asked for any more. A calculation under way goes on. */
+    void dropWaitingPlan(final int slot) {
+        if (this.isWaiting(slot)) {
+            this.setJob(slot, null);
+        }
+    }
+
+    private void makeRetries() {
+        if (this.failures == null) {
+            this.failures = new int[this.size];
+            this.retryAt = new long[this.size];
+        }
+    }
+
     private void backOff(final int slot, final World w, final boolean failed) {
         if (!failed) {
             if (this.failures != null) {
@@ -179,11 +227,7 @@ public class MultiCraftingTracker {
             return;
         }
 
-        if (this.failures == null) {
-            this.failures = new int[this.size];
-            this.retryAt = new long[this.size];
-        }
-
+        this.makeRetries();
         final int n = Math.min(this.failures[slot]++, 10);
         this.retryAt[slot] = w.getTotalWorldTime() + Math.min(FIRST_BACKOFF << n, MAX_BACKOFF);
     }
@@ -238,11 +282,13 @@ public class MultiCraftingTracker {
             }
 
             this.jobs = null;
+            this.waiting = null;
         }
     }
 
+    /** A plan that only waits for a CPU leaves the slot free to be filled some other way meanwhile. */
     boolean isBusy(final int slot) {
-        return this.getLink(slot) != null || this.getJob(slot) != null;
+        return this.getLink(slot) != null || this.getJob(slot) != null && !this.isWaiting(slot);
     }
 
     private ICraftingLink getLink(final int slot) {
@@ -290,6 +336,9 @@ public class MultiCraftingTracker {
         }
 
         this.jobs[slot] = l;
+        if (this.waiting != null) {
+            this.waiting[slot] = false;
+        }
 
         boolean hasStuff = false;
 

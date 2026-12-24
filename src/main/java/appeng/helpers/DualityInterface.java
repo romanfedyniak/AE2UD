@@ -669,6 +669,10 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         } else {
             this.requireWork[slot] = null;
         }
+
+        if (this.requireWork[slot] == null || this.requireWork[slot].amount() < 0) {
+            this.craftingTracker.dropWaitingPlan(slot);
+        }
     }
 
     public void notifyNeighbors() {
