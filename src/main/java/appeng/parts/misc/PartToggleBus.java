@@ -76,7 +76,7 @@ public class PartToggleBus extends PartBasicState implements IGridTickable {
     private final AENetworkProxy outerProxy = new AENetworkProxy(this, "outer", ItemStack.EMPTY, true);
     private IGridConnection connection;
     private boolean hasRedstone = false;
-    private long lastSwitch = Long.MIN_VALUE;
+    private long lastSwitch = -MIN_SWITCH_TICKS;
 
     @Reflected
     public PartToggleBus(final ItemStack is) {
@@ -193,7 +193,10 @@ public class PartToggleBus extends PartBasicState implements IGridTickable {
 
     @Override
     public TickingRequest getTickingRequest(final IGridNode node) {
-        return new TickingRequest(MIN_SWITCH_TICKS, MIN_SWITCH_TICKS, true, true);
+        // Asked again when the bus lands in another network, which forgets that it was woken: a switch still to come,
+        // often because the bus before it on the same lever has just switched, is asked for anew.
+        final boolean settled = this.getIntention() == (this.connection != null);
+        return new TickingRequest(MIN_SWITCH_TICKS, MIN_SWITCH_TICKS, settled, true);
     }
 
     /** Woken for a signal that changed too soon after the last switch: follows it now. */
