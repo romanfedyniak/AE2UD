@@ -44,7 +44,6 @@ import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
-import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.behaviors.ExternalStorageStrategy;
 import appeng.api.behaviors.GenericSlotCapacities;
@@ -73,6 +72,7 @@ import appeng.me.helpers.MachineSource;
 import appeng.me.storage.GenericStackInvStorage;
 import appeng.me.storage.NullInventory;
 import appeng.me.storage.ReportingStorageView;
+import appeng.parts.CableBusContainer;
 import appeng.parts.automation.StackUpgradeInventory;
 import appeng.parts.automation.UpgradeInventory;
 import appeng.parts.misc.PartInterface;
@@ -110,10 +110,6 @@ import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.World;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.capability.CapabilityFluidHandler;
-import net.minecraftforge.fluids.capability.IFluidHandler;
-import net.minecraftforge.fluids.capability.IFluidTankProperties;
 import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
@@ -155,9 +151,6 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
     /** The item face of {@link #storage}, for the neighbours and GUIs that speak {@code IItemHandler}. */
     private final IItemHandlerModifiable storageItems;
     private final GenericInventoryAdapters.Cache adapters;
-    /** The item and fluid handlers machines push into, built on first use; see {@link ReturnedItems}. */
-    private IItemHandlerModifiable returnedItems;
-    private IFluidHandler returnedFluids;
     private final AppEngInternalInventory patterns = new AppEngInternalInventory(this, NUMBER_OF_PATTERN_SLOTS, 1);
     /** The network's storage, covering every registered key type. Swapped out as the grid connects/disconnects. */
     private MEStorage networkStorage = NullInventory.of();
@@ -195,6 +188,8 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
     private boolean comparatorQueued;
 
     private YesNo redstoneState = YesNo.UNDECIDED;
+    /** The signal as it was last seen while waiting for a pulse, which is its rise. */
+    private boolean pulseHigh;
 
     @Nullable
     private UnlockCraftingEvent unlockEvent;
@@ -218,7 +213,8 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         this.storage = new GenericStackInv(this::onStorageChanged, NUMBER_OF_STORAGE_SLOTS,
                 what -> SLOT_CAPACITY_MULTIPLE * GenericSlotCapacities.get(what));
         this.storageItems = new GenericStackItemHandler(this.storage);
-        this.adapters = new GenericInventoryAdapters.Cache(this.storage, this::getStorageGrid, this.mySource);
+        this.adapters = new GenericInventoryAdapters.Cache(new ReturnedStacks.Slots(this.storage, this::onReturned),
+                new ReturnedStacks.Network(this::getStorageGrid, this::onReturned), this.mySource);
 
         this.interfaceRequestSource = new InterfaceRequestSource(this.iHost);
     }
@@ -830,21 +826,7 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
     public IItemHandler getInternalInventory() {
         // Network-first, exactly as the old AppEngNetworkInventory was: something pushed into an interface
         // belongs in the network, not in the interface's nine slots.
-        return this.returnedItems();
-    }
-
-    private IItemHandlerModifiable returnedItems() {
-        if (this.returnedItems == null) {
-            this.returnedItems = new ReturnedItems(this.adapters.get(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY));
-        }
-        return this.returnedItems;
-    }
-
-    private IFluidHandler returnedFluids() {
-        if (this.returnedFluids == null) {
-            this.returnedFluids = new ReturnedFluids(this.adapters.get(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY));
-        }
-        return this.returnedFluids;
+        return this.adapters.get(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY);
     }
 
     @Override
@@ -1610,6 +1592,7 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         switch (lockMode) {
             case LOCK_UNTIL_PULSE -> {
                 unlockEvent = UnlockCraftingEvent.PULSE;
+                pulseHigh = getRedstoneState();
                 saveChanges();
             }
             case LOCK_UNTIL_RESULT -> {
@@ -2312,6 +2295,10 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
 
     public void initialize() {
         this.updateCraftingList();
+        // A signal that was on all along is no pulse when something beside a loaded interface changes.
+        if (this.unlockEvent == UnlockCraftingEvent.PULSE) {
+            this.pulseHigh = this.getRedstoneState();
+        }
     }
 
     public int getPriority() {
@@ -2353,25 +2340,22 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         // One stock, seen as items, as tanks, or as whatever an addon registered a view for - which is what
         // makes a separate interface per key type unnecessary. Each view is built once and kept: a pipe asks
         // its neighbours for a handler every tick, on every side.
-        if (capabilityClass == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY) {
-            return (T) this.returnedItems();
-        }
-        if (capabilityClass == CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY) {
-            return (T) this.returnedFluids();
-        }
         return this.adapters.get(capabilityClass);
     }
 
     public void updateRedstoneState() {
+        redstoneState = YesNo.UNDECIDED;
+        if (cm.getSetting(Settings.UNLOCK) != LOCK_UNTIL_PULSE) {
+            return;
+        }
         // A pulse is the rising edge: read afresh, compared with what was read last. The falling edge, or any other
         // block changing beside a powered interface, must not unlock it again.
-        final boolean wasHigh = redstoneState == YesNo.YES;
-        redstoneState = YesNo.UNDECIDED;
-        if (cm.getSetting(Settings.UNLOCK) == LOCK_UNTIL_PULSE && getRedstoneState() && !wasHigh
-                && unlockEvent == UnlockCraftingEvent.PULSE) {
+        final boolean high = getRedstoneState();
+        if (high && !pulseHigh && unlockEvent == UnlockCraftingEvent.PULSE) {
             unlockEvent = null; // Unlocked!
+            saveChanges();
         }
-        saveChanges(); // In any case, this needs to be changed since the state is now outdated
+        pulseHigh = high;
     }
 
     /**
@@ -2403,99 +2387,25 @@ public class DualityInterface implements IGridTickable, MEStorage, IInventoryDes
         }
     }
 
-    /**
-     * What a machine pushes into the interface, told to {@link #onStackReturnedToNetwork}: "lock until the result
-     * returns" waits for exactly this. The stock that replaced the old AppEngNetworkInventory says nothing about
-     * where an addition came from, so it is caught here, at the handlers the neighbours are given.
-     */
-    private final class ReturnedItems implements IItemHandlerModifiable {
-        private final IItemHandler inner;
-
-        private ReturnedItems(final IItemHandler inner) {
-            this.inner = inner;
-        }
-
-        @Override
-        public ItemStack insertItem(final int slot, final ItemStack stack, final boolean simulate) {
-            final ItemStack rest = this.inner.insertItem(slot, stack, simulate);
-            if (!simulate && unlockEvent == UnlockCraftingEvent.RESULT) {
-                final int inserted = stack.getCount() - rest.getCount();
-                if (inserted > 0) {
-                    onStackReturnedToNetwork(new GenericStack(AEItemKey.of(stack), inserted));
-                }
-            }
-            return rest;
-        }
-
-        @Override
-        public void setStackInSlot(final int slot, final ItemStack stack) {
-            if (this.inner instanceof IItemHandlerModifiable modifiable) {
-                modifiable.setStackInSlot(slot, stack);
-            }
-        }
-
-        @Override
-        public int getSlots() {
-            return this.inner.getSlots();
-        }
-
-        @Override
-        public ItemStack getStackInSlot(final int slot) {
-            return this.inner.getStackInSlot(slot);
-        }
-
-        @Override
-        public ItemStack extractItem(final int slot, final int amount, final boolean simulate) {
-            return this.inner.extractItem(slot, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(final int slot) {
-            return this.inner.getSlotLimit(slot);
-        }
-    }
-
-    /** {@link ReturnedItems} for fluids. */
-    private final class ReturnedFluids implements IFluidHandler {
-        private final IFluidHandler inner;
-
-        private ReturnedFluids(final IFluidHandler inner) {
-            this.inner = inner;
-        }
-
-        @Override
-        public int fill(final FluidStack resource, final boolean doFill) {
-            final int filled = this.inner.fill(resource, doFill);
-            if (doFill && filled > 0 && unlockEvent == UnlockCraftingEvent.RESULT) {
-                onStackReturnedToNetwork(new GenericStack(AEFluidKey.of(resource), filled));
-            }
-            return filled;
-        }
-
-        @Override
-        public IFluidTankProperties[] getTankProperties() {
-            return this.inner.getTankProperties();
-        }
-
-        @Nullable
-        @Override
-        public FluidStack drain(final FluidStack resource, final boolean doDrain) {
-            return this.inner.drain(resource, doDrain);
-        }
-
-        @Nullable
-        @Override
-        public FluidStack drain(final int maxDrain, final boolean doDrain) {
-            return this.inner.drain(maxDrain, doDrain);
+    private void onReturned(final AEKey what, final long amount) {
+        if (this.unlockEvent == UnlockCraftingEvent.RESULT) {
+            this.onStackReturnedToNetwork(new GenericStack(what, amount));
         }
     }
 
     private boolean getRedstoneState() {
         if (redstoneState == YesNo.UNDECIDED) {
             var entity = this.iHost.getTileEntity();
-            redstoneState = entity.getWorld().getRedstonePowerFromNeighbors(entity.getPos()) > 0
-                    ? YesNo.YES
-                    : YesNo.NO;
+            var world = entity.getWorld();
+            // As a cable bus does it: at the edge of what is loaded only that is read, for asking would load the rest,
+            // and with no signal found there it is read again next time.
+            if (world.isAreaLoaded(entity.getPos(), 2)) {
+                redstoneState = world.getRedstonePowerFromNeighbors(entity.getPos()) > 0
+                        ? YesNo.YES
+                        : YesNo.NO;
+            } else if (CableBusContainer.loadedRedstone(world, entity.getPos()) > 0) {
+                redstoneState = YesNo.YES;
+            }
         }
         return redstoneState == YesNo.YES;
     }

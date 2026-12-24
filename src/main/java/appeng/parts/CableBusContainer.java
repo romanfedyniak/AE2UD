@@ -492,7 +492,7 @@ public class CableBusContainer extends CableBusStorage implements AEMultiTile, I
     }
 
     /** {@link World#getRedstonePowerFromNeighbors}, skipping every block that is not loaded. */
-    private static int loadedRedstone(final World world, final BlockPos pos) {
+    public static int loadedRedstone(final World world, final BlockPos pos) {
         int power = 0;
         for (final EnumFacing facing : EnumFacing.VALUES) {
             final BlockPos side = pos.offset(facing);
