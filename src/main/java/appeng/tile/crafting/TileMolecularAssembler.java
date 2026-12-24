@@ -341,8 +341,11 @@ public class TileMolecularAssembler extends AENetworkInvTile implements IUpgrade
                 final NBTTagCompound compound = new NBTTagCompound();
                 stackWriteToNBT(pattern, compound);
                 data.setTag("myPlan", compound);
-                data.setInteger("pushDirection", this.pushDirection.ordinal());
             }
+        }
+        // Also with the plan done: what is left of the craft still has to go back where it came from.
+        if (this.pushDirection != AEPartLocation.INTERNAL) {
+            data.setInteger("pushDirection", this.pushDirection.ordinal());
         }
 
         this.upgrades.writeToNBT(data, "upgrades");
@@ -353,6 +356,8 @@ public class TileMolecularAssembler extends AENetworkInvTile implements IUpgrade
     @Override
     public void readFromNBT(final NBTTagCompound data) {
         super.readFromNBT(data);
+        this.pushDirection = data.hasKey("pushDirection") ? AEPartLocation.fromOrdinal(data.getInteger("pushDirection"))
+                : AEPartLocation.INTERNAL;
         if (data.hasKey("myPlan")) {
             final ItemStack myPat = stackFromNBT(data.getCompoundTag("myPlan"));
 
@@ -363,7 +368,6 @@ public class TileMolecularAssembler extends AENetworkInvTile implements IUpgrade
                 if (ph != null && ph.isCraftable()) {
                     this.forcePlan = true;
                     this.myPlan = ph;
-                    this.pushDirection = AEPartLocation.fromOrdinal(data.getInteger("pushDirection"));
                 }
             }
         }
