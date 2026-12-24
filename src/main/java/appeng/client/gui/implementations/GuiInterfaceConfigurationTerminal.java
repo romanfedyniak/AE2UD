@@ -43,6 +43,7 @@ import appeng.core.localization.ButtonToolTips;
 import appeng.client.me.search.RepoSearch;
 import appeng.api.stacks.AEKey;
 import appeng.core.localization.GuiText;
+import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketInventoryAction;
 import appeng.helpers.DualityInterface;
@@ -61,7 +62,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTUtil;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.TextComponentString;
 import net.minecraftforge.common.DimensionManager;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -377,14 +377,14 @@ public class GuiInterfaceConfigurationTerminal extends AEBaseGui implements IJEI
             int interfaceDim = dimHashMap.get(guiButtonHashMap.get(this.selectedButton));
             if (playerDim != interfaceDim) {
                 try {
-                    mc.player.sendStatusMessage(new TextComponentString("Interface located at dimension: " + interfaceDim + " [" + DimensionManager.getWorld(interfaceDim).provider.getDimensionType().getName() + "] and cant be highlighted"), false);
+                    mc.player.sendStatusMessage(PlayerMessages.InterfaceInOtherDimParam.get(interfaceDim, DimensionManager.getWorld(interfaceDim).provider.getDimensionType().getName()), false);
                 } catch (Exception e) {
-                    mc.player.sendStatusMessage(new TextComponentString("Interface is located in another dimension and cannot be highlighted"), false);
+                    mc.player.sendStatusMessage(PlayerMessages.InterfaceInOtherDim.get(), false);
                 }
             } else {
                 hilightBlock(blockPos, System.currentTimeMillis() + 500 * BlockPosUtils.getDistance(blockPos, blockPos2), playerDim);
                 turnPlayerTowards(blockPos);
-                mc.player.sendStatusMessage(new TextComponentString("The interface is now highlighted at " + "X: " + blockPos.getX() + " Y: " + blockPos.getY() + " Z: " + blockPos.getZ()), false);
+                mc.player.sendStatusMessage(PlayerMessages.InterfaceHighlighted.get(blockPos.getX(), blockPos.getY(), blockPos.getZ()), false);
             }
             mc.player.closeScreen();
         }
@@ -596,6 +596,8 @@ public class GuiInterfaceConfigurationTerminal extends AEBaseGui implements IJEI
                         final String which = Integer.toString(x);
                         if (invData.hasKey(which)) {
                             current.getInventory().setStackInSlot(x, stackFromNBT(invData.getCompoundTag(which)));
+                            // What the search found was worked out from the old contents.
+                            this.refreshList |= !this.searchFieldInputs.getText().isEmpty();
                         }
                     }
                 } catch (final NumberFormatException ignored) {

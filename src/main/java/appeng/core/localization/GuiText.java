@@ -108,6 +108,10 @@ public enum GuiText {
 
     StorageBus,
     OreDictStorageBus,
+    OreDictHintAndOr,
+    OreDictHintXorNot,
+    OreDictHintGroupWildcard,
+    OreDictHintExample,
     Priority,
     CraftPriority,
     CraftPriorityOf,
