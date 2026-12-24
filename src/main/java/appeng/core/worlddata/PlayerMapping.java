@@ -26,6 +26,7 @@ import javax.annotation.Nonnull;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 
 /**
@@ -44,7 +45,7 @@ final class PlayerMapping implements IWorldPlayerMapping {
     public PlayerMapping(final ConfigCategory category) {
         final PlayerMappingsInitializer init = new PlayerMappingsInitializer(category);
 
-        this.mappings = init.getPlayerMappings();
+        this.mappings = new ConcurrentHashMap<>(init.getPlayerMappings());
     }
 
     @Nonnull

@@ -34,6 +34,9 @@ import java.util.WeakHashMap;
 
 
 /**
+ * Networks split and merge inside their own ticks, which a server that ticks regions at once runs on several threads.
+ * Everything here goes by one lock, the shared {@link Configuration}, as {@link PlayerData} does with it.
+ *
  * @author thatsIch
  * @version rv3 - 30.05.2015
  * @since rv3 30.05.2015
@@ -65,19 +68,21 @@ final class StorageData implements IWorldGridStorageData, IOnWorldStartable, IOn
     @Nullable
     @Override
     public GridStorage getGridStorage(final long storageID) {
-        final GridStorageSearch gss = new GridStorageSearch(storageID);
-        final WeakReference<GridStorageSearch> result = this.loadedStorage.get(gss);
+        synchronized (this.config) {
+            final GridStorageSearch gss = new GridStorageSearch(storageID);
+            final WeakReference<GridStorageSearch> result = this.loadedStorage.get(gss);
 
-        if (result == null || result.get() == null) {
-            final String id = String.valueOf(storageID);
-            final String data = this.config.get("gridstorage", id, "").getString();
-            final GridStorage thisStorage = new GridStorage(data, storageID, gss);
-            gss.setGridStorage(new WeakReference<>(thisStorage));
-            this.loadedStorage.put(gss, new WeakReference<>(gss));
-            return thisStorage;
+            if (result == null || result.get() == null) {
+                final String id = String.valueOf(storageID);
+                final String data = this.config.get("gridstorage", id, "").getString();
+                final GridStorage thisStorage = new GridStorage(data, storageID, gss);
+                gss.setGridStorage(new WeakReference<>(thisStorage));
+                this.loadedStorage.put(gss, new WeakReference<>(gss));
+                return thisStorage;
+            }
+
+            return result.get().getGridStorage().get();
         }
-
-        return result.get().getGridStorage().get();
     }
 
     /**
@@ -86,35 +91,43 @@ final class StorageData implements IWorldGridStorageData, IOnWorldStartable, IOn
     @Nonnull
     @Override
     public GridStorage getNewGridStorage() {
-        final long storageID = this.nextGridStorage();
-        final GridStorageSearch gss = new GridStorageSearch(storageID);
-        final GridStorage newStorage = new GridStorage(storageID, gss);
-        gss.setGridStorage(new WeakReference<>(newStorage));
-        this.loadedStorage.put(gss, new WeakReference<>(gss));
+        synchronized (this.config) {
+            final long storageID = this.nextGridStorage();
+            final GridStorageSearch gss = new GridStorageSearch(storageID);
+            final GridStorage newStorage = new GridStorage(storageID, gss);
+            gss.setGridStorage(new WeakReference<>(newStorage));
+            this.loadedStorage.put(gss, new WeakReference<>(gss));
 
-        return newStorage;
+            return newStorage;
+        }
     }
 
     @Override
     public long nextGridStorage() {
-        final long r = this.lastGridStorage;
-        this.lastGridStorage++;
-        this.config.get("Counters", "lastGridStorage", this.lastGridStorage).set(Long.toString(this.lastGridStorage));
-        return r;
+        synchronized (this.config) {
+            final long r = this.lastGridStorage;
+            this.lastGridStorage++;
+            this.config.get("Counters", "lastGridStorage", this.lastGridStorage).set(Long.toString(this.lastGridStorage));
+            return r;
+        }
     }
 
     @Override
     public void destroyGridStorage(final long id) {
         final String stringID = String.valueOf(id);
-        this.config.getCategory("gridstorage").remove(stringID);
+        synchronized (this.config) {
+            this.config.getCategory("gridstorage").remove(stringID);
+        }
     }
 
     @Override
     public int getNextOrderedValue(final String name) {
-        final Property p = this.config.get("orderedValues", name, 0);
-        final int myValue = p.getInt();
-        p.set(myValue + 1);
-        return myValue;
+        synchronized (this.config) {
+            final Property p = this.config.get("orderedValues", name, 0);
+            final int myValue = p.getInt();
+            p.set(myValue + 1);
+            return myValue;
+        }
     }
 
     @Override
@@ -132,15 +145,17 @@ final class StorageData implements IWorldGridStorageData, IOnWorldStartable, IOn
 
     @Override
     public void onWorldStop() {
-        // populate new data
-        for (final GridStorageSearch gs : this.loadedStorage.keySet()) {
-            final GridStorage thisStorage = gs.getGridStorage().get();
-            if (thisStorage != null && thisStorage.getGrid() != null && !thisStorage.getGrid().isEmpty()) {
-                final String value = thisStorage.getValue();
-                this.config.get(GRID_STORAGE_CATEGORY, String.valueOf(thisStorage.getID()), value).set(value);
+        synchronized (this.config) {
+            // populate new data
+            for (final GridStorageSearch gs : this.loadedStorage.keySet()) {
+                final GridStorage thisStorage = gs.getGridStorage().get();
+                if (thisStorage != null && thisStorage.getGrid() != null && !thisStorage.getGrid().isEmpty()) {
+                    final String value = thisStorage.getValue();
+                    this.config.get(GRID_STORAGE_CATEGORY, String.valueOf(thisStorage.getID()), value).set(value);
+                }
             }
-        }
 
-        this.config.save();
+            this.config.save();
+        }
     }
 }

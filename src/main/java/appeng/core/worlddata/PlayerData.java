@@ -87,23 +87,26 @@ final class PlayerData implements IWorldPlayerData, IOnWorldStartable, IOnWorldS
     @Override
     public int getPlayerID(@Nonnull final GameProfile profile) {
         Preconditions.checkNotNull(profile);
-        Preconditions.checkNotNull(this.config.getCategory("players"));
         Preconditions.checkState(profile.isComplete());
 
-        final ConfigCategory players = this.config.getCategory("players");
-        final String uuid = profile.getId().toString();
-        final Property maybePlayerID = players.get(uuid);
+        // The storage records of the networks are in the same file: see StorageData.
+        synchronized (this.config) {
+            final ConfigCategory players = this.config.getCategory("players");
+            Preconditions.checkNotNull(players);
+            final String uuid = profile.getId().toString();
+            final Property maybePlayerID = players.get(uuid);
 
-        if (maybePlayerID != null && maybePlayerID.isIntValue()) {
-            return maybePlayerID.getInt();
-        } else {
-            final int newPlayerID = this.nextPlayer();
-            final Property newPlayer = new Property(uuid, String.valueOf(newPlayerID), Property.Type.INTEGER);
-            players.put(uuid, newPlayer);
-            this.playerMapping.put(newPlayerID, profile.getId()); // add to reverse map
-            this.config.save();
+            if (maybePlayerID != null && maybePlayerID.isIntValue()) {
+                return maybePlayerID.getInt();
+            } else {
+                final int newPlayerID = this.nextPlayer();
+                final Property newPlayer = new Property(uuid, String.valueOf(newPlayerID), Property.Type.INTEGER);
+                players.put(uuid, newPlayer);
+                this.playerMapping.put(newPlayerID, profile.getId()); // add to reverse map
+                this.config.save();
 
-            return newPlayerID;
+                return newPlayerID;
+            }
         }
     }
 
