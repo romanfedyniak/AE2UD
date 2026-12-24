@@ -342,11 +342,7 @@ public class PartLevelEmitter extends PartUpgradeable
             if (this.getHost() == null || !this.getProxy().isActive()) {
                 return null;
             }
-            try {
-                this.updateReportingValue(this.getProxy().getStorage());
-            } catch (final GridAccessException e) {
-                // :P
-            }
+            this.onListUpdate();
             return null;
         });
     }
@@ -364,7 +360,15 @@ public class PartLevelEmitter extends PartUpgradeable
     }
 
     private void onListUpdate() {
+        if (this.isInstalled(CardTraits.CRAFTING)) {
+            return;
+        }
         try {
+            if (this.getConfigManager().getSetting(Settings.LEVEL_TYPE) == LevelType.ENERGY_LEVEL) {
+                this.lastReportedValue = (long) this.getProxy().getEnergy().getStoredPower();
+                this.updateState();
+                return;
+            }
             this.updateReportingValue(this.getProxy().getStorage());
         } catch (final GridAccessException e) {
             // ;P
