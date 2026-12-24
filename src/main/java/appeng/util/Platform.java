@@ -1345,7 +1345,7 @@ public class Platform {
             case INTERNAL:
                 break;
             case UP:
-                pitch = 90.0f;
+                pitch = -90.0f;
                 break;
             case WEST:
                 yaw = 90.0f;

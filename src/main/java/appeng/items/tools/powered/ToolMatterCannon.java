@@ -94,6 +94,14 @@ public class ToolMatterCannon extends AEBasePoweredItem implements IBasicCellIte
 
     @Override
     public ActionResult<ItemStack> onItemRightClick(final World w, final EntityPlayer p, final @Nullable EnumHand hand) {
+        return this.shoot(w, p, hand, Vec3d.ZERO);
+    }
+
+    /**
+     * @param fromEyes how far from the player's eyes the shot leaves. A dispenser shoots out of its front, while the
+     *                 player it acts through stays at the dispenser: claims judge a shot by where the player stands.
+     */
+    public ActionResult<ItemStack> shoot(final World w, final EntityPlayer p, final @Nullable EnumHand hand, final Vec3d fromEyes) {
         if (this.getAECurrentPower(p.getHeldItem(hand)) > 1600) {
             int shots = 1;
 
@@ -127,8 +135,8 @@ public class ToolMatterCannon extends AEBasePoweredItem implements IBasicCellIte
 
                         final LookDirection dir = Platform.getPlayerRay(p, p.getEyeHeight());
 
-                        final Vec3d Vec3d = dir.getA();
-                        final Vec3d Vec3d1 = dir.getB();
+                        final Vec3d Vec3d = dir.getA().add(fromEyes);
+                        final Vec3d Vec3d1 = dir.getB().add(fromEyes);
                         final Vec3d direction = Vec3d1.subtract(Vec3d).normalize();
 
                         final double d0 = Vec3d.x;
