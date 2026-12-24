@@ -77,8 +77,9 @@ public final class PortableCellPickup {
         }
 
         if (stored < count) {
-            // Vanilla picks up the rest as usual.
+            // Vanilla picks up the rest as usual, out of this very stack; setting it again sends it to clients.
             stack.shrink(stored);
+            entity.setItem(stack);
             return;
         }
 
